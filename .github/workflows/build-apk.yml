@@ -114,8 +114,19 @@ jobs:
       # Optional instant web updates (screens/CSS/JS only — native
       # changes still need a new APK). Skipped cleanly until you
       # create a Capgo account and add the CAPGO_TOKEN repo secret.
+      - name: Check Capgo secret
+        id: capgo
+        env:
+          CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
+        run: |
+          if [ -n "$CAPGO_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload web bundle to Capgo
-        if: ${{ secrets.CAPGO_TOKEN != '' }}
+        if: ${{ steps.capgo.outputs.enabled == 'true' }}
         working-directory: AstroTune design
         env:
           CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
