@@ -1,0 +1,332 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowDownUpIcon, AudioLinesIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { albums } from '../data/mockData';
+import { Artwork } from '../components/Artwork';
+import { FilterChip } from '../components/FilterChip';
+import { GlassButton } from '../components/GlassButton';
+import { usePlayer } from '../context/PlayerContext';
+import { formatTime } from '../utils/format';
+import type { LibraryView, SortMode } from '../types/music';
+
+const containerVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.04 } }
+};
+const itemVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } }
+};
+const gridVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.05 } }
+};
+const gridItemVariants = {
+  hidden: { opacity: 0, y: 16 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } }
+};
+const sortRotations: Record<SortMode, number> = {
+  dateAdded: 0,
+  title: 90,
+  artist: 180,
+  duration: 270
+};
+
+export function LibraryPage() {
+  const navigate = useNavigate();
+  const reduced = useReducedMotion();
+  const [params] = useSearchParams();
+  const initialView = params.get('view');
+  const [view, setView] = useState<LibraryView>(
+    initialView === 'albums' || initialView === 'artists' || initialView === 'favorites' ? initialView : 'songs'
+  );
+  const [sort, setSort] = useState<SortMode>('dateAdded');
+  const { currentTrack, playTrack, favorites, tracks, addLocalTracks } = usePlayer();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFiles = (files: FileList | null) => {
+    if (files && files.length > 0) addLocalTracks(files);
+  };
+
+  const handlePlay = (id: string) => {
+    playTrack(id);
+    navigate('/now-playing');
+  };
+
+  const artists = Array.from(
+    new Map(tracks.map((track) => [track.artist, track])).values()
+  );
+
+  const sorted = useMemo(
+    () =>
+      [...tracks].sort((a, b) =>
+        sort === 'duration'
+          ? b.duration - a.duration
+          : sort === 'dateAdded'
+            ? b.dateAdded.localeCompare(a.dateAdded)
+            : a[sort].localeCompare(b[sort])
+      ),
+    [sort]
+  );
+
+  const cycleSort = () =>
+    setSort((value) =>
+      value === 'dateAdded' ? 'title' :
+        value === 'title' ? 'artist' :
+          value === 'artist' ? 'duration' : 'dateAdded'
+    );
+
+  return (
+    <div className="px-5 pt-6 md:px-8 md:pt-9">
+      <header className="flex items-center justify-between">
+        <div>
+          <p className="text-[11px] uppercase tracking-[.16em] text-[#9A9AA0]">
+            {tracks.length} songs · {albums.length} albums
+          </p>
+          <h1 className="mt-1 text-[28px] font-bold tracking-[-.03em]">
+            Library
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <GlassButton
+            icon={PlusIcon}
+            label="Add music"
+            onClick={() => fileInputRef.current?.click()}
+          />
+          <GlassButton
+            icon={SearchIcon}
+            label="Search library"
+            onClick={() => navigate('/search')}
+          />
+        </div>
+      </header>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"
+        multiple
+        className="hidden"
+        aria-label="Add music files from your device"
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <p className="mt-3 text-[12px] text-[#9A9AA0]">
+        Your Desktop/MUSIC songs are already in the list — or tap Add music to pick more files.
+      </p>
+
+      <div className="mt-6 flex gap-2">
+        {(['songs', 'albums', 'artists', 'favorites'] as LibraryView[]).map((item) => (
+          <FilterChip
+            key={item}
+            label={item[0].toUpperCase() + item.slice(1)}
+            active={view === item}
+            onClick={() => setView(item)}
+          />
+        ))}
+      </div>
+
+      {view === 'songs' && (
+        <section className="mt-6">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[13px] text-[#9A9AA0]">{sorted.length} songs</p>
+            <motion.button
+              whileTap={reduced ? undefined : { scale: 0.95 }}
+              onClick={cycleSort}
+              className="flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-semibold text-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+              aria-label={`Sort by ${sort}. Tap to change`}
+            >
+              <motion.span
+                animate={{ rotate: sortRotations[sort] }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="inline-flex"
+              >
+                <ArrowDownUpIcon size={16} />
+              </motion.span>{' '}
+              {sort === 'dateAdded' ? 'Date added' : sort[0].toUpperCase() + sort.slice(1)}
+            </motion.button>
+          </div>
+
+          <motion.div
+            variants={containerVariants}
+            initial={reduced ? false : "hidden"}
+            animate={reduced ? false : "visible"}
+          >
+            {sorted.map((track) => {
+              const isActive = currentTrack.id === track.id;
+              return (
+                <motion.div key={track.id} variants={itemVariants}>
+                  <div className="group flex min-h-[52px] items-center gap-3">
+                    {/* Track number or waveform icon for now-playing */}
+                    <button
+                      onClick={() => handlePlay(track.id)}
+                      className="flex w-8 items-center justify-center focus:outline-none"
+                      aria-label={`Play ${track.title}`}
+                    >
+                      {isActive ? (
+                        <AudioLinesIcon
+                          aria-label="Currently playing"
+                          size={18}
+                          className="text-[#F4631E]"
+                        />
+                      ) : (
+                        <span className="text-[13px] text-[#9A9AA0]">
+                          {sorted.indexOf(track) + 1}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Title and artist · duration */}
+                    <button
+                      onClick={() => handlePlay(track.id)}
+                      className="min-w-0 flex-1 text-left focus:outline-none"
+                    >
+                      <span className={`block truncate text-[14px] font-medium leading-tight ${
+                        isActive ? 'text-[#F4631E]' : 'text-white'
+                      }`}>
+                        {track.title}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
+                        {track.artist} · {formatTime(track.duration)}
+                      </span>
+                    </button>
+
+                    {/* Overflow menu */}
+                    <button
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-[#9A9AA0] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                      aria-label={`More options for ${track.title}`}
+                    >
+                      <MoreHorizontalIcon size={18} />
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        </section>
+      )}
+
+      {view === 'albums' && (
+        <motion.section
+          className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4"
+          variants={gridVariants}
+          initial={reduced ? false : "hidden"}
+          animate={reduced ? false : "visible"}
+        >
+          {albums.map((album) => (
+            <motion.button
+              key={album.id}
+              variants={gridItemVariants}
+              whileTap={reduced ? undefined : { scale: 0.97 }}
+              onClick={() => navigate(`/album/${album.id}`)}
+              className="min-w-0 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+            >
+              <Artwork
+                src={album.art}
+                title={album.title}
+                className="aspect-square w-full"
+              />
+              <h2 className="mt-3 truncate text-[15px] font-semibold">
+                {album.title}
+              </h2>
+              <p className="mt-1 truncate text-[12px] text-[#9A9AA0]">
+                {album.artist} · {album.year}
+              </p>
+            </motion.button>
+          ))}
+        </motion.section>
+      )}
+
+      {view === 'artists' && (
+        <motion.section
+          className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 lg:grid-cols-4"
+          variants={gridVariants}
+          initial={reduced ? false : "hidden"}
+          animate={reduced ? false : "visible"}
+        >
+          {artists.map((artist) => (
+            <motion.button
+              key={artist.artist}
+              variants={gridItemVariants}
+              whileTap={reduced ? undefined : { scale: 0.97 }}
+              onClick={() => navigate(`/search?q=${encodeURIComponent(artist.artist)}`)}
+              className="min-w-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+            >
+              <Artwork
+                src={artist.art}
+                title={artist.artist}
+                rounded="full"
+                className="mx-auto aspect-square w-full max-w-[210px] grayscale"
+              />
+              <h2 className="mt-3 truncate text-[15px] font-semibold">
+                {artist.artist}
+              </h2>
+              <p className="mt-1 text-[12px] text-[#9A9AA0]">Artist</p>
+            </motion.button>
+          ))}
+        </motion.section>
+      )}
+
+      {view === 'favorites' && (
+        <section className="mt-6">
+          {favorites.size > 0 ? (
+            <motion.div
+              variants={containerVariants}
+              initial={reduced ? false : "hidden"}
+              animate={reduced ? false : "visible"}
+            >
+              {tracks.filter((t) => favorites.has(t.id)).map((track) => {
+                const isActive = currentTrack.id === track.id;
+                return (
+                  <motion.div key={track.id} variants={itemVariants}>
+                    <div className="group flex min-h-[52px] items-center gap-3">
+                      <button
+                        onClick={() => handlePlay(track.id)}
+                        className="flex w-8 items-center justify-center focus:outline-none"
+                        aria-label={`Play ${track.title}`}
+                      >
+                        {isActive ? (
+                          <AudioLinesIcon
+                            aria-label="Currently playing"
+                            size={18}
+                            className="text-[#F4631E]"
+                          />
+                        ) : (
+                          <span className="text-[13px] text-[#9A9AA0]">
+                            {tracks.filter((t) => favorites.has(t.id)).indexOf(track) + 1}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => handlePlay(track.id)}
+                        className="min-w-0 flex-1 text-left focus:outline-none"
+                      >
+                        <span className={`block truncate text-[14px] font-medium leading-tight ${
+                          isActive ? 'text-[#F4631E]' : 'text-white'
+                        }`}>
+                          {track.title}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
+                          {track.artist} · {formatTime(track.duration)}
+                        </span>
+                      </button>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          ) : (
+            <div className="py-16 text-center">
+              <p className="text-lg font-semibold">No favorites yet</p>
+              <p className="mt-2 text-[13px] text-[#9A9AA0]">
+                Tap the heart icon on any track to add it here.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

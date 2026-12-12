@@ -1,0 +1,122 @@
+name: Build APK
+
+# Push to main builds a new APK, publishes a GitHub Release with
+# version.json (the in-app checker reads it) and, when CAPGO_TOKEN
+# is set as a repo secret, uploads the web bundle to Capgo so
+# phones get screen/CSS changes without reinstalling.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute version
+        id: version
+        run: |
+          VERSION_CODE=$((1000 + github.run_number))
+          VERSION_NAME="1.${{ github.run_number }}"
+          TAG="v${VERSION_NAME}-${GITHUB_SHA::7}"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Building code=$VERSION_CODE name=$VERSION_NAME tag=$TAG"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: 'AstroTune design/package-lock.json'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        working-directory: AstroTune design
+        run: npm ci
+
+      - name: Build web app
+        working-directory: AstroTune design
+        env:
+          VITE_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/version.json
+          VITE_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: npm run build
+
+      - name: Sync Capacitor (Android)
+        working-directory: AstroTune design
+        run: npx cap sync android
+
+      - name: Bump Android version
+        working-directory: AstroTune design
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          sed -i "s/^\(\s*\)versionCode .*/\1versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i "s/^\(\s*\)versionName \".*\"/\1versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+
+      - name: Build debug APK
+        working-directory: AstroTune design/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage release files
+        run: |
+          mkdir -p release
+          cp "AstroTune design/android/app/build/outputs/apk/debug/app-debug.apk" release/
+          cat > release/version.json <<EOF
+          {
+            "versionCode": ${{ steps.version.outputs.version_code }},
+            "versionName": "${{ steps.version.outputs.version_name }}",
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/app-debug.apk"
+          }
+          EOF
+          cat release/version.json
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrotune-${{ steps.version.outputs.version_name }}
+          path: release/app-debug.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: AstroTune ${{ steps.version.outputs.version_name }}
+          body: |
+            AstroTune ${{ steps.version.outputs.version_name }} (code ${{ steps.version.outputs.version_code }})
+
+            Install: download `app-debug.apk`, then tap it on your phone and confirm Install.
+            Existing installs see this update in-app as a banner.
+          files: |
+            release/app-debug.apk
+            release/version.json
+
+      # Optional instant web updates (screens/CSS/JS only — native
+      # changes still need a new APK). Skipped cleanly until you
+      # create a Capgo account and add the CAPGO_TOKEN repo secret.
+      - name: Upload web bundle to Capgo
+        if: ${{ secrets.CAPGO_TOKEN != '' }}
+        working-directory: AstroTune design
+        env:
+          CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
+        run: npx --yes @capgo/cli@latest bundle upload --channel production --apikey "$CAPGO_TOKEN"

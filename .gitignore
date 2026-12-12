@@ -1,0 +1,46 @@
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local tool / agent state — never push
+.claude/
+.superpowers/
+.gstack/
+.design-dna/
+
+# Duplicate project copies (the real app is "AstroTune design/")
+AstroTune design-files/
+design-extracted/
+*.zip
+*.mp4
+*.webm
+
+# Secrets / local config — never push
+.env
+.env.*
+!.env.example
+*.local
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+google-services.json
+local.properties
+
+# Logs
+*.log
+logs/
+
+# Dependencies / builds (all copies)
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/android/app/build/
+**/android/build/
+**/android/.gradle/
+**/android/local.properties
+**/android/app/src/main/assets/public/
+**/android/app/src/main/assets/capacitor.config.json
+**/android/app/src/main/assets/capacitor.plugins.json

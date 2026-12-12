@@ -1,0 +1,113 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+/* CRITICAL: THE FOLLOWING TAILWIND IMPORTS MUST NEVER BE DELETED OR REORDERED — DO NOT DELETE THIS COMMENT */
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+/* END TAILWIND IMPORTS — ALL OTHER CSS MUST GO BELOW THIS LINE */
+
+:root { color-scheme: dark; font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, Inter, ui-sans-serif, sans-serif; background: #0E0E10; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+* { box-sizing: border-box; }
+html { min-height: 100%; background: #0E0E10; overscroll-behavior-y: none; }
+body { min-width: 320px; min-height: 100vh; min-height: 100dvh; margin: 0; background: #0E0E10; color: #FFFFFF; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; touch-action: pan-x pan-y; }
+#root { min-height: 100vh; min-height: 100dvh; padding-top: var(--sat); }
+/* Safe-area helpers for fixed chrome (nav, mini-player, sheets) */
+.pb-safe { padding-bottom: calc(var(--sab) + 0px); }
+.pt-safe { padding-top: var(--sat); }
+button, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+::selection { background: #F4631E; color: #FFFFFF; }
+.glass { background: rgba(36,36,40,.82); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 30px rgba(0,0,0,.3); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+
+/* Enhanced liquid glass — dimensional radial highlight overlay */
+.glass-liquid {
+  background:
+    radial-gradient(ellipse 180% 100% at 30% 0%, rgba(255,255,255,.07) 0%, transparent 65%),
+    rgba(36,36,40,.82);
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.12),
+    inset 0 -1px 0 rgba(255,255,255,.04),
+    0 10px 30px rgba(0,0,0,.3);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+/* More frosted glass for the mini-player */
+.glass-frost {
+  background:
+    radial-gradient(ellipse 160% 80% at 25% 0%, rgba(255,255,255,.06) 0%, transparent 60%),
+    rgba(36,36,40,.75);
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.1),
+    inset 0 -1px 0 rgba(255,255,255,.03),
+    0 10px 30px rgba(0,0,0,.3);
+  -webkit-backdrop-filter: blur(28px);
+  backdrop-filter: blur(28px);
+}
+
+/* Nav glass — stronger edge highlight for the bottom tab bar */
+.glass-nav {
+  background:
+    radial-gradient(ellipse 200% 120% at 50% 0%, rgba(255,255,255,.09) 0%, transparent 60%),
+    rgba(36,36,40,.85);
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.16),
+    inset 0 -1px 0 rgba(255,255,255,.04),
+    0 10px 30px rgba(0,0,0,.3);
+  -webkit-backdrop-filter: blur(28px);
+  backdrop-filter: blur(28px);
+}
+
+/* Floating shadow for the active bottom-nav pill */
+.nav-pill-active {
+  box-shadow: 0 4px 14px rgba(244,99,30,0.35);
+}
+
+.glass-button { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 8px 22px rgba(0,0,0,.24); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+
+/* Liquid glass button — subtle gradient overlay for consistent frosting across all pages */
+.glass-button-liquid {
+  background:
+    radial-gradient(ellipse 200% 100% at 30% 0%, rgba(255,255,255,.06) 0%, transparent 55%),
+    rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.1),
+    inset 0 -1px 0 rgba(255,255,255,.03),
+    0 8px 22px rgba(0,0,0,.24);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+.photo-scrim { background: linear-gradient(to bottom, transparent 20%, rgba(14,14,16,.22) 50%, #0E0E10 100%); }
+.art-fallback { background: linear-gradient(145deg, #303034, #18181B); border: 1px solid rgba(255,255,255,.08); }
+.no-scrollbar { scrollbar-width: none; scroll-behavior: smooth; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+.mini-glow { background: radial-gradient(ellipse 80% 90% at 50% 100%, rgba(244,99,30,0.22) 0%, transparent 70%); animation: glow-pulse 3s ease-in-out infinite; }
+.glow-pulse { animation: none; }
+.play-pulse { box-shadow: 0 0 0 6px rgba(244,99,30,0.16), 0 20px 60px rgba(0,0,0,.3); animation: none; }
+/* Static playing glow — cheap to composite, no per-frame box-shadow cost (§11).
+   The spinning vinyl + waveform already carry the "playing" motion. */
+.play-pulse { box-shadow: 0 0 0 6px rgba(244,99,30,0.16), 0 20px 60px rgba(0,0,0,.3); }
+@keyframes orange-pulse {
+  0%, 100% { background-color: #F4631E; }
+  50% { background-color: #E05A18; }
+}
+.sheet-panel { height: 85vh; height: 85dvh; }
+.glow-pulse { animation: glow-pulse 3s ease-in-out infinite; }
+.play-pulse { animation: play-pulse 1.5s ease-in-out infinite; }
+.orange-pulse { animation: orange-pulse 2s ease-in-out infinite; }
+@supports not (backdrop-filter: blur(0)) {
+  .glass, .glass-liquid, .glass-frost, .glass-nav, .glass-button, .glass-button-liquid {
+    background: rgba(26,26,29,.96) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
