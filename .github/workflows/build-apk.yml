@@ -21,7 +21,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses SHA-256 object format, which actions/checkout
+      # cannot fetch ("couldn't find remote ref <sha>"). Clone the
+      # exact commit manually with a SHA-256 repo instead.
+      - name: Checkout (SHA-256 repo)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --depth 1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
+          git log --oneline -1
 
       - name: Compute version
         id: version
