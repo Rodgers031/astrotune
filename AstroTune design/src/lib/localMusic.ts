@@ -4,14 +4,10 @@ import { isNative } from './native';
 /**
  * Bridge to the native LocalMusic plugin (MediaStore scanner).
  * Registered at module scope; on web the fallback implementation is used
- * and scanDeviceMusic() short-circuits because isNative is false.
+ * and scanDeviceMusicDetailed() short-circuits because isNative is false.
  */
 
 type PermissionState = 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale';
-
-type PermissionResult = {
-  permissions: Record<string, PermissionState>;
-};
 
 export type DeviceTrack = {
   id: number;
@@ -27,17 +23,20 @@ export type DeviceTrack = {
 };
 
 type LocalMusicPlugin = {
-  checkPermissions(options?: { alias: string }): Promise<PermissionResult>;
-  requestPermissions(options?: { alias: string }): Promise<PermissionResult>;
+  // Capacitor 6 built-ins resolve a FLAT alias -> state map (not wrapped
+  // in { permissions: ... }), and requestPermissions expects
+  // { permissions: ['audio'] } -- an array of aliases, not a singular alias.
+  checkPermissions(): Promise<Record<string, PermissionState>>;
+  requestPermissions(options: { permissions: string[] }): Promise<Record<string, PermissionState>>;
   scan(): Promise<{ tracks: DeviceTrack[] }>;
 };
 
 const webFallback: LocalMusicPlugin = {
   async checkPermissions() {
-    return { permissions: {} };
+    return {};
   },
   async requestPermissions() {
-    return { permissions: {} };
+    return {};
   },
   async scan() {
     return { tracks: [] };
@@ -59,34 +58,66 @@ export function audioFormatFromMime(mime: string): string | undefined {
   return undefined;
 }
 
-function granted(result: PermissionResult, alias: string): boolean {
-  return result.permissions?.[alias] === 'granted';
+/**
+ * Read an alias state from a permission result, tolerating both the flat
+ * map Capacitor 6 actually returns and the older wrapped { permissions }
+ * shape, so a state lookup can never silently fail on format alone.
+ */
+function stateOf(result: unknown, alias: string): string | undefined {
+  if (!result || typeof result !== 'object') return undefined;
+  const record = result as Record<string, unknown>;
+  const map = (record.permissions && typeof record.permissions === 'object'
+    ? (record.permissions as Record<string, unknown>)
+    : record);
+  const value = map[alias];
+  return typeof value === 'string' ? value : undefined;
 }
 
+function granted(result: unknown, alias: string): boolean {
+  return stateOf(result, alias) === 'granted';
+}
+
+export type ScanResult =
+  | { status: 'ok'; tracks: DeviceTrack[] }
+  | { status: 'unsupported' }
+  | { status: 'denied' }
+  | { status: 'error'; message: string };
+
 /**
- * Ask for music access, then scan MediaStore.
+ * Ask for music access, then scan MediaStore, reporting WHY it failed
+ * instead of silently returning nothing.
  * Two aliases (audio = READ_MEDIA_AUDIO on API 33+, storage =
- * READ_EXTERNAL_STORAGE below) are requested sequentially: on any given
- * Android version exactly one of them shows the system prompt and the
- * other auto-denies silently, so the user sees a single prompt.
- * Returns [] on web, when permission is denied, or on any error —
- * callers can treat that as "no device songs".
+ * READ_EXTERNAL_STORAGE below) are requested sequentially as arrays:
+ * on any given Android version exactly one shows the system prompt and
+ * the other auto-denies silently, so the user sees a single prompt.
  */
-export async function scanDeviceMusic(): Promise<DeviceTrack[]> {
-  if (!isNative) return [];
+export async function scanDeviceMusicDetailed(): Promise<ScanResult> {
+  if (!isNative) return { status: 'unsupported' };
   try {
-    let hasAudio = granted(await LocalMusic.checkPermissions({ alias: 'audio' }), 'audio');
-    let hasStorage = granted(await LocalMusic.checkPermissions({ alias: 'storage' }), 'storage');
+    let hasAudio = granted(await LocalMusic.checkPermissions(), 'audio');
+    let hasStorage = granted(await LocalMusic.checkPermissions(), 'storage');
     if (!hasAudio) {
-      hasAudio = granted(await LocalMusic.requestPermissions({ alias: 'audio' }), 'audio');
+      hasAudio = granted(await LocalMusic.requestPermissions({ permissions: ['audio'] }), 'audio');
     }
     if (!hasStorage) {
-      hasStorage = granted(await LocalMusic.requestPermissions({ alias: 'storage' }), 'storage');
+      hasStorage = granted(await LocalMusic.requestPermissions({ permissions: ['storage'] }), 'storage');
     }
-    if (!hasAudio && !hasStorage) return [];
+    if (!hasAudio && !hasStorage) {
+      console.warn('[AstroTune] music permission denied — phone songs not scanned');
+      return { status: 'denied' };
+    }
     const { tracks } = await LocalMusic.scan();
-    return tracks ?? [];
-  } catch {
-    return [];
+    console.log(`[AstroTune] phone scan found ${tracks?.length ?? 0} songs`);
+    return { status: 'ok', tracks: tracks ?? [] };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn('[AstroTune] phone scan failed:', message);
+    return { status: 'error', message };
   }
+}
+
+/** Back-compat wrapper: tracks only, [] on web / denied / error. */
+export async function scanDeviceMusic(): Promise<DeviceTrack[]> {
+  const result = await scanDeviceMusicDetailed();
+  return result.status === 'ok' ? result.tracks : [];
 }

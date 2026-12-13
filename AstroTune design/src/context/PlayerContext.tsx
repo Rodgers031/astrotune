@@ -10,7 +10,8 @@ import React, {
 } from 'react';
 import { tracks as allTracks } from '../data/mockData';
 import { isNative, tapHaptic } from '../lib/native';
-import { audioFormatFromMime, scanDeviceMusic } from '../lib/localMusic';
+import { audioFormatFromMime, scanDeviceMusicDetailed } from '../lib/localMusic';
+import type { DeviceTrack } from '../lib/localMusic';
 import { getAudioUrl, preloadAll, releaseAll } from '../utils/synthAudio';
 import { fetchLyricsForTrack, getOverride, hasRealTiming } from '../utils/lyricsApi';
 import type { RepeatMode, Track } from '../types/music';
@@ -28,6 +29,11 @@ type Settings = {
 };
 
 type LyricsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'empty';
+
+type DeviceScanOutcome =
+  | { status: 'ok'; found: number }
+  | { status: 'denied' | 'unsupported' };
+
 
 type PlayerContextValue = {
   tracks: Track[];
@@ -65,6 +71,7 @@ type PlayerContextValue = {
   toggleMood: (trackId: string, moodId: string) => void;
   toggleSetting: (key: keyof Settings) => void;
   addLocalTracks: (files: FileList | File[]) => void;
+  rescanDeviceMusic: () => Promise<DeviceScanOutcome>;
   audioError: string | null;
   retryAudio: () => void;
 };
@@ -148,50 +155,57 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // ---- Native only: merge songs found on this phone (MediaStore) ----
-  // Runs once on mount in the Android app. On web, or if music permission
-  // is denied, scanDeviceMusic() returns [] and nothing changes.
-  useEffect(() => {
-    if (!isNative) return;
-    let cancelled = false;
-    void (async () => {
-      const deviceTracks = await scanDeviceMusic();
-      if (cancelled || deviceTracks.length === 0) return;
-      const today = new Date().toISOString().slice(0, 10);
-      const thisYear = new Date().getFullYear();
-      const existing = new Set(queueRef.current.map((t) => t.id));
-      const fresh: Track[] = deviceTracks
-        .map((device) => ({
-          id: `device-${device.id}`,
-          title: device.title,
-          artist: device.artist,
-          album: device.album,
-          duration: Math.max(1, Math.round(device.durationMs / 1000)),
-          year: device.year && device.year > 0 ? device.year : thisYear,
-          dateAdded: today,
-          moods: [],
-          audioUrl: device.url,
-          audioFormat: audioFormatFromMime(device.mime),
-        }))
-        .filter((t) => !existing.has(t.id));
-      if (fresh.length === 0) return;
-      const oldQueue = queueRef.current;
-      const oldCatalog = catalogRef.current;
-      const oldIndex = currentIndexRef.current;
-      queueRef.current = [...fresh, ...oldQueue];
-      catalogRef.current = [...fresh, ...oldCatalog];
-      currentIndexRef.current = oldIndex + fresh.length;
-      setQueue([...fresh, ...oldQueue]);
-      setCatalog([...fresh, ...oldCatalog]);
-      setMoodTags((items) => ({
-        ...items,
-        ...Object.fromEntries(fresh.map((t) => [t.id, t.moods])),
-      }));
-      setCurrentIndex(oldIndex + fresh.length);
-    })();
-    return () => {
-      cancelled = true;
-    };
+  // Runs once on mount in the Android app, and again whenever the user
+  // taps "Scan phone songs" in Library (e.g. after granting permission).
+  // On web, or if music permission is denied, nothing changes.
+  const mergeDeviceTracks = useCallback((deviceTracks: DeviceTrack[]): number => {
+    if (deviceTracks.length === 0) return 0;
+    const today = new Date().toISOString().slice(0, 10);
+    const thisYear = new Date().getFullYear();
+    const existing = new Set(queueRef.current.map((t) => t.id));
+    const fresh: Track[] = deviceTracks
+      .map((device) => ({
+        id: `device-${device.id}`,
+        title: device.title,
+        artist: device.artist,
+        album: device.album,
+        duration: Math.max(1, Math.round(device.durationMs / 1000)),
+        year: device.year && device.year > 0 ? device.year : thisYear,
+        dateAdded: today,
+        moods: [],
+        audioUrl: device.url,
+        audioFormat: audioFormatFromMime(device.mime),
+      }))
+      .filter((t) => !existing.has(t.id));
+    if (fresh.length === 0) return 0;
+    const oldQueue = queueRef.current;
+    const oldCatalog = catalogRef.current;
+    const oldIndex = currentIndexRef.current;
+    queueRef.current = [...fresh, ...oldQueue];
+    catalogRef.current = [...fresh, ...oldCatalog];
+    currentIndexRef.current = oldIndex + fresh.length;
+    setQueue([...fresh, ...oldQueue]);
+    setCatalog([...fresh, ...oldCatalog]);
+    setMoodTags((items) => ({
+      ...items,
+      ...Object.fromEntries(fresh.map((t) => [t.id, t.moods])),
+    }));
+    setCurrentIndex(oldIndex + fresh.length);
+    return fresh.length;
   }, []);
+
+  const rescanDeviceMusic = useCallback(async (): Promise<DeviceScanOutcome> => {
+    if (!isNative) return { status: 'unsupported' };
+    const result = await scanDeviceMusicDetailed();
+    if (result.status === 'denied') return { status: 'denied' };
+    if (result.status !== 'ok') return { status: 'unsupported' };
+    mergeDeviceTracks(result.tracks);
+    return { status: 'ok', found: result.tracks.length };
+  }, [mergeDeviceTracks]);
+
+  useEffect(() => {
+    void rescanDeviceMusic();
+  }, [rescanDeviceMusic]);
 
   // ---- Lyrics (LRCLib + embedded + user .lrc overrides) ----
   const [lyrics, setLyrics] = useState<{ time: number; text: string }[] | null>(null);
@@ -708,6 +722,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         destroyHowl();
         setAudioReload((value) => value + 1);
       },
+
+      rescanDeviceMusic,
 
       addLocalTracks: (files: FileList | File[]) => {
         const list = Array.from(files).filter(

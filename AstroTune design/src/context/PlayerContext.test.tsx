@@ -107,6 +107,7 @@ vi.mock('../lib/native', () => ({ isNative: false, tapHaptic: vi.fn(async () => 
 vi.mock('../lib/localMusic', () => ({
   audioFormatFromMime: vi.fn(() => undefined),
   scanDeviceMusic: vi.fn(async () => []),
+  scanDeviceMusicDetailed: vi.fn(async () => ({ status: 'unsupported' })),
 }));
 
 const instances = (howlerModule as unknown as { __howlInstances: MockHowl[] }).__howlInstances;

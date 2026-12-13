@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowDownUpIcon, AudioLinesIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { ArrowDownUpIcon, AudioLinesIcon, MoreHorizontalIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Artwork } from '../components/Artwork';
 import { FilterChip } from '../components/FilterChip';
 import { GlassButton } from '../components/GlassButton';
 import { usePlayer } from '../context/PlayerContext';
+import { isNative } from '../lib/native';
 import { formatTime } from '../utils/format';
 import type { LibraryView, SortMode } from '../types/music';
 
@@ -41,8 +42,34 @@ export function LibraryPage() {
     initialView === 'albums' || initialView === 'artists' || initialView === 'favorites' ? initialView : 'songs'
   );
   const [sort, setSort] = useState<SortMode>('dateAdded');
-  const { currentTrack, playTrack, favorites, tracks, addLocalTracks } = usePlayer();
+  const { currentTrack, playTrack, favorites, tracks, addLocalTracks, rescanDeviceMusic } = usePlayer();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [scanStatus, setScanStatus] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+
+  const handleScan = async () => {
+    if (scanning) return;
+    setScanning(true);
+    setScanStatus('Scanning songs on this phone…');
+    try {
+      const result = await rescanDeviceMusic();
+      if (result.status === 'ok') {
+        setScanStatus(
+          result.found > 0
+            ? `Found ${result.found} song${result.found === 1 ? '' : 's'} on this phone.`
+            : 'No songs found on this phone yet. Put music in your Music folder, then tap Scan again.'
+        );
+      } else if (result.status === 'denied') {
+        setScanStatus('Permission denied. In phone Settings → Apps → AstroTune → Permissions, allow Music/Audio (or Files), then tap Scan again.');
+      } else {
+        setScanStatus('Scanning works in the installed app, not in the browser.');
+      }
+    } catch {
+      setScanStatus('Scan failed. Please tap Scan again.');
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) addLocalTracks(files);
@@ -102,6 +129,13 @@ export function LibraryPage() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
+          {isNative && (
+            <GlassButton
+              icon={RefreshCwIcon}
+              label={scanning ? 'Scanning…' : 'Scan'}
+              onClick={handleScan}
+            />
+          )}
           <GlassButton
             icon={PlusIcon}
             label="Add music"
@@ -127,8 +161,11 @@ export function LibraryPage() {
         }}
       />
       <p className="mt-3 text-[12px] text-[#9A9AA0]">
-        Songs on this phone are already in the list — or tap Add music to pick more files.
+        Songs on this phone are already in the list — or tap Scan to look again, or Add music to pick files.
       </p>
+      {scanStatus && (
+        <p className="mt-2 text-[12px] font-medium text-[#F4631E]" role="status">{scanStatus}</p>
+      )}
 
       <div className="mt-6 flex gap-2">
         {(['songs', 'albums', 'artists', 'favorites'] as LibraryView[]).map((item) => (
