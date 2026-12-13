@@ -102,7 +102,12 @@ vi.mock('../utils/lyricsApi', () => ({
   hasRealTiming: vi.fn(() => true),
 }));
 
-vi.mock('../lib/native', () => ({ tapHaptic: vi.fn(async () => undefined) }));
+vi.mock('../lib/native', () => ({ isNative: false, tapHaptic: vi.fn(async () => undefined) }));
+
+vi.mock('../lib/localMusic', () => ({
+  audioFormatFromMime: vi.fn(() => undefined),
+  scanDeviceMusic: vi.fn(async () => []),
+}));
 
 const instances = (howlerModule as unknown as { __howlInstances: MockHowl[] }).__howlInstances;
 let player: ReturnType<typeof usePlayer>;

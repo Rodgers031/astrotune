@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowDownUpIcon, AudioLinesIcon, MoreHorizontalIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { albums } from '../data/mockData';
 import { Artwork } from '../components/Artwork';
 import { FilterChip } from '../components/FilterChip';
 import { GlassButton } from '../components/GlassButton';
@@ -57,6 +56,20 @@ export function LibraryPage() {
   const artists = Array.from(
     new Map(tracks.map((track) => [track.artist, track])).values()
   );
+
+  // Derive albums from the live track list so songs on this phone
+  // (and files picked by the user) also appear under Albums.
+  const albums = Array.from(new Set(tracks.map((track) => track.album))).map((title) => {
+    const albumTracks = tracks.filter((track) => track.album === title);
+    return {
+      id: title.toLowerCase().replace(/\s/g, '-'),
+      title,
+      artist: albumTracks[0].artist,
+      art: albumTracks[0].art,
+      year: albumTracks[0].year,
+      trackIds: albumTracks.map((track) => track.id),
+    };
+  });
 
   const sorted = useMemo(
     () =>
@@ -114,7 +127,7 @@ export function LibraryPage() {
         }}
       />
       <p className="mt-3 text-[12px] text-[#9A9AA0]">
-        Your Desktop/MUSIC songs are already in the list — or tap Add music to pick more files.
+        Songs on this phone are already in the list — or tap Add music to pick more files.
       </p>
 
       <div className="mt-6 flex gap-2">

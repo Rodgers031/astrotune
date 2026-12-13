@@ -8,24 +8,47 @@ import {
   AudioLinesIcon
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { albums, tracks } from '../data/mockData';
+import { albums, tracks as mockTracks } from '../data/mockData';
 import { Artwork } from '../components/Artwork';
 import { GlassButton } from '../components/GlassButton';
 import { MiniPlayer } from '../components/MiniPlayer';
 import { usePlayer } from '../context/PlayerContext';
 import { useBack } from '../hooks/useBack';
 import { formatTime } from '../utils/format';
+import type { Album, Track } from '../types/music';
+
+function paramsToAlbum(id: string, albumTracks: Track[]): Album {
+  const firstTrack = albumTracks[0];
+  return {
+    id,
+    title: firstTrack.album,
+    artist: firstTrack.artist,
+    art: firstTrack.art,
+    year: firstTrack.year,
+    trackIds: albumTracks.map((track) => track.id),
+  };
+}
 
 export function AlbumPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentTrack, playTrack, toggleShuffle, shuffle, favorites, toggleFavorite, hasPlayed } =
+  const { currentTrack, playTrack, toggleShuffle, shuffle, favorites, toggleFavorite, hasPlayed, tracks } =
     usePlayer();
-  const album = albums.find((item) => item.id === id) ?? albums[0];
   const goBack = useBack('/library');
-  const albumTracks = tracks.filter((track) =>
-    album.trackIds.includes(track.id)
+  // Derive from the live track list first so songs on this phone
+  // (matched by the same slug scheme as mockData) open correctly.
+  // Fall back to the mock album only when nothing live matches.
+  const liveTracks = tracks.filter(
+    (track) => track.album.toLowerCase().replace(/\s/g, '-') === id
   );
+  const album =
+    liveTracks.length > 0
+      ? paramsToAlbum(id ?? '', liveTracks)
+      : (albums.find((item) => item.id === id) ?? albums[0]);
+  const albumTracks =
+    liveTracks.length > 0
+      ? liveTracks
+      : mockTracks.filter((track) => album.trackIds.includes(track.id));
   const first = albumTracks[0];
 
   const handlePlay = (id: string) => {
@@ -84,14 +107,14 @@ export function AlbumPage() {
         {/* Primary action row */}
         <section className="flex items-center justify-end gap-4 px-5 pt-6 md:px-8">
           <button
-            onClick={() => toggleFavorite(first.id)}
+            onClick={() => first && toggleFavorite(first.id)}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-colors hover:bg-[#303034] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
             aria-label="Favorite album"
           >
             <HeartIcon
               size={21}
-              fill={favorites.has(first.id) ? 'currentColor' : 'none'}
-              className={favorites.has(first.id) ? 'text-[#F4631E]' : 'text-white/70'}
+              fill={first && favorites.has(first.id) ? 'currentColor' : 'none'}
+              className={first && favorites.has(first.id) ? 'text-[#F4631E]' : 'text-white/70'}
             />
           </button>
           <button
@@ -102,7 +125,7 @@ export function AlbumPage() {
             <ShuffleIcon size={21} />
           </button>
           <button
-            onClick={() => handlePlay(first.id)}
+            onClick={() => first && handlePlay(first.id)}
             className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-lg shadow-[#F4631E]/25 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label={`Play ${album.title}`}
           >

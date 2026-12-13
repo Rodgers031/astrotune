@@ -9,7 +9,8 @@ import React, {
   useContext,
 } from 'react';
 import { tracks as allTracks } from '../data/mockData';
-import { tapHaptic } from '../lib/native';
+import { isNative, tapHaptic } from '../lib/native';
+import { audioFormatFromMime, scanDeviceMusic } from '../lib/localMusic';
 import { getAudioUrl, preloadAll, releaseAll } from '../utils/synthAudio';
 import { fetchLyricsForTrack, getOverride, hasRealTiming } from '../utils/lyricsApi';
 import type { RepeatMode, Track } from '../types/music';
@@ -143,6 +144,52 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       for (const url of localUrls.values()) URL.revokeObjectURL(url);
       localUrls.clear();
       releaseAll();
+    };
+  }, []);
+
+  // ---- Native only: merge songs found on this phone (MediaStore) ----
+  // Runs once on mount in the Android app. On web, or if music permission
+  // is denied, scanDeviceMusic() returns [] and nothing changes.
+  useEffect(() => {
+    if (!isNative) return;
+    let cancelled = false;
+    void (async () => {
+      const deviceTracks = await scanDeviceMusic();
+      if (cancelled || deviceTracks.length === 0) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const thisYear = new Date().getFullYear();
+      const existing = new Set(queueRef.current.map((t) => t.id));
+      const fresh: Track[] = deviceTracks
+        .map((device) => ({
+          id: `device-${device.id}`,
+          title: device.title,
+          artist: device.artist,
+          album: device.album,
+          duration: Math.max(1, Math.round(device.durationMs / 1000)),
+          year: device.year && device.year > 0 ? device.year : thisYear,
+          dateAdded: today,
+          moods: [],
+          audioUrl: device.url,
+          audioFormat: audioFormatFromMime(device.mime),
+        }))
+        .filter((t) => !existing.has(t.id));
+      if (fresh.length === 0) return;
+      const oldQueue = queueRef.current;
+      const oldCatalog = catalogRef.current;
+      const oldIndex = currentIndexRef.current;
+      queueRef.current = [...fresh, ...oldQueue];
+      catalogRef.current = [...fresh, ...oldCatalog];
+      currentIndexRef.current = oldIndex + fresh.length;
+      setQueue([...fresh, ...oldQueue]);
+      setCatalog([...fresh, ...oldCatalog]);
+      setMoodTags((items) => ({
+        ...items,
+        ...Object.fromEntries(fresh.map((t) => [t.id, t.moods])),
+      }));
+      setCurrentIndex(oldIndex + fresh.length);
+    })();
+    return () => {
+      cancelled = true;
     };
   }, []);
 
