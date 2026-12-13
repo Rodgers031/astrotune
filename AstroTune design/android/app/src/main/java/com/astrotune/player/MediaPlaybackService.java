@@ -12,9 +12,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.media.MediaMetadata;
-import android.media.session.MediaSession;
-import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -22,6 +19,9 @@ import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.media.session.MediaSessionCompat;
+import androidx.media.session.PlaybackStateCompat;
+import androidx.media.MediaMetadataCompat;
 
 /**
  * Foreground media-playback service. Keeps the app process alive while
@@ -48,7 +48,7 @@ public class MediaPlaybackService extends Service {
     private static final int NOTIFICATION_ID = 1001;
     private static final String CHANNEL_ID = "playback";
 
-    private MediaSession mediaSession;
+    private MediaSessionCompat mediaSession;
     private PowerManager.WakeLock wakeLock;
 
     private String title = "";
@@ -63,8 +63,8 @@ public class MediaPlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         createChannel();
-        mediaSession = new MediaSession(this, "AstroTune");
-        mediaSession.setCallback(new MediaSession.Callback() {
+        mediaSession = new MediaSessionCompat(this, "AstroTune");
+        mediaSession.setCallback(new MediaSessionCompat.Callback() {
             @Override
             public void onPlay() {
                 MediaPlaybackPlugin.emitMediaAction("togglePlay", positionMs);
@@ -224,13 +224,13 @@ public class MediaPlaybackService extends Service {
     }
 
     private void updateMediaSession() {
-        long actions = PlaybackState.ACTION_PLAY
-            | PlaybackState.ACTION_PAUSE
-            | PlaybackState.ACTION_PLAY_PAUSE
-            | PlaybackState.ACTION_SKIP_TO_NEXT
-            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-            | PlaybackState.ACTION_SEEK_TO
-            | PlaybackState.ACTION_STOP;
+        long actions = PlaybackStateCompat.ACTION_PLAY
+            | PlaybackStateCompat.ACTION_PAUSE
+            | PlaybackStateCompat.ACTION_PLAY_PAUSE
+            | PlaybackStateCompat.ACTION_SKIP_TO_NEXT
+            | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+            | PlaybackStateCompat.ACTION_SEEK_TO
+            | PlaybackStateCompat.ACTION_STOP;
         long extrapolatedPosition = positionMs;
         if (isPlaying && stateUpdatedAtMs > 0) {
             extrapolatedPosition += Math.max(0, SystemClock.elapsedRealtime() - stateUpdatedAtMs);
@@ -238,24 +238,24 @@ public class MediaPlaybackService extends Service {
                 extrapolatedPosition = Math.min(extrapolatedPosition, durationMs);
             }
         }
-        PlaybackState.Builder stateBuilder = new PlaybackState.Builder()
+        PlaybackStateCompat.Builder stateBuilder = new PlaybackStateCompat.Builder()
             .setActions(actions)
             .setState(
-                isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
                 extrapolatedPosition,
                 isPlaying ? 1.0f : 0f,
                 stateUpdatedAtMs
             );
         mediaSession.setPlaybackState(stateBuilder.build());
 
-        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
-            .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, artist);
+        MediaMetadataCompat.Builder metadata = new MediaMetadataCompat.Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, title)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, artist);
         if (durationMs > 0) {
-            metadata.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs);
+            metadata.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs);
         }
         mediaSession.setMetadata(metadata.build());
     }

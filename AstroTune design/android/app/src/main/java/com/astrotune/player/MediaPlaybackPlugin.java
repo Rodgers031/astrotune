@@ -118,7 +118,7 @@ public class MediaPlaybackPlugin extends Plugin {
     }
 
     private static long longValue(PluginCall call, String key, long fallback) {
-        Number value = call.getData().optNumber(key);
+        Double value = call.getDouble(key);
         return value != null ? value.longValue() : fallback;
     }
 }

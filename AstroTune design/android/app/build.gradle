@@ -43,6 +43,9 @@ dependencies {
     }
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    // MediaSessionCompat family used by MediaPlaybackService for the
+    // media notification / lock-screen controls.
+    implementation "androidx.media:media:1.6.0"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
