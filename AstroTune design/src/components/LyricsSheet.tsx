@@ -53,10 +53,10 @@ export function LyricsSheet({
   // Standard line-level LRC gets character-weighted estimated word timing
   // so every synced track gets karaoke; enhanced LRC passes through untouched.
   const lines = useMemo(
-    () => (lyricsSynced ? withEstimatedWords(rawLines) : rawLines),
-    [rawLines, lyricsSynced],
+    () => (lyricsSynced && settings.wordSync ? withEstimatedWords(rawLines) : rawLines),
+    [rawLines, lyricsSynced, settings.wordSync],
   );
-  const isEstimated = lines.some((line) => line.estimated);
+  const isEstimated = settings.wordSync && lines.some((line) => line.estimated);
   const active =
     lyricsSynced ?
       lines.reduce((latest, line, index) => (line.time + offset <= progress ? index : latest), -1) :
@@ -296,7 +296,7 @@ export function LyricsSheet({
                         aria-label={`Seek to "${line.text}"`}
                         className={`block w-full py-3 text-left text-[22px] font-semibold leading-[1.45] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${index === active ? 'text-[#F4631E]' : 'text-white/40'}`}
                       >
-                        {renderKaraokeLine(line, index === active)}
+                        {settings.wordSync ? renderKaraokeLine(line, index === active) : line.text}
                       </button>
                     ))}
                     <p className="mt-4 text-[12px] text-[#9A9AA0]">

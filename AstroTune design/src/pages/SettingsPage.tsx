@@ -3,6 +3,7 @@ import {
   ChevronRightIcon,
   InfoIcon,
   LibraryIcon,
+  MicIcon,
   Music2Icon,
   PaletteIcon,
   RefreshCwIcon,
@@ -182,6 +183,22 @@ export function SettingsPage() {
                   checked={settings.codeLyrics}
                   onChange={() => toggleSetting('codeLyrics')}
                   label="Code-style lyrics"
+                />
+              }
+            />
+            <Row
+              icon={MicIcon}
+              title="Word-by-word highlight"
+              detail={
+                settings.wordSync
+                  ? 'Karaoke — words light up as they are sung'
+                  : 'Normal — only the whole current line highlights'
+              }
+              action={
+                <Toggle
+                  checked={settings.wordSync}
+                  onChange={() => toggleSetting('wordSync')}
+                  label="Word-by-word highlight"
                 />
               }
             />

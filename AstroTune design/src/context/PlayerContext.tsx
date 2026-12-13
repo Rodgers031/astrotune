@@ -22,7 +22,12 @@ import type { RepeatMode, Track } from '../types/music';
 
 type Settings = {
   codeLyrics: boolean;
+  /** true = words light up one-by-one as they are sung (karaoke);
+   *  false = only the whole current line highlights (normal). */
+  wordSync: boolean;
 };
+
+export const DEFAULT_SETTINGS: Settings = { codeLyrics: false, wordSync: true };
 
 type LyricsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'empty';
 
@@ -56,13 +61,18 @@ const MOODS_KEY = 'moods:v1';
 const SETTINGS_KEY = 'settings:v1';
 const RECENT_KEY = 'recent:v1';
 
-/** Shape check for stored settings: a bad entry must not break launch. */
+/** Shape check for stored settings: a bad entry must not break launch.
+ *  Older saved settings lack `wordSync` — default it to the classic
+ *  karaoke behaviour instead of discarding the whole saved object. */
 function isSettings(value: unknown): value is Settings {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { codeLyrics?: unknown }).codeLyrics === 'boolean'
-  );
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as { codeLyrics?: unknown; wordSync?: unknown };
+  if (typeof v.codeLyrics !== 'boolean') return false;
+  if (v.wordSync === undefined) {
+    v.wordSync = DEFAULT_SETTINGS.wordSync;
+    return true;
+  }
+  return typeof v.wordSync === 'boolean';
 }
 
 type PlayerContextValue = {
@@ -134,7 +144,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     loadStored(MOODS_KEY, {} as Record<string, string[]>, isStringListMap),
   );
   const [settings, setSettings] = useState<Settings>(() =>
-    loadStored(SETTINGS_KEY, { codeLyrics: false }, isSettings),
+    loadStored(SETTINGS_KEY, { ...DEFAULT_SETTINGS }, isSettings),
   );
   const [audioError, setAudioError] = useState<string | null>(null);
   const [hasPlayed, setHasPlayed] = useState(false);
