@@ -87,6 +87,7 @@ public class LocalMusicPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("tracks", tracks);
             call.resolve(result);
+            }
         } catch (Exception ex) {
             call.reject("MediaStore scan failed", ex);
         }
