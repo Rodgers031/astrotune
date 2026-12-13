@@ -19,6 +19,7 @@ import android.os.SystemClock;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.media.app.NotificationCompat.MediaStyle;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -176,7 +177,7 @@ public class MediaPlaybackService extends Service {
         if (artwork != null) {
             builder.setLargeIcon(artwork);
         }
-        NotificationCompat.MediaStyle style = new NotificationCompat.MediaStyle()
+        MediaStyle style = new MediaStyle()
             .setMediaSession(mediaSession.getSessionToken())
             .setShowActionsInCompactView(0, 1, 2);
         builder.setStyle(style);
