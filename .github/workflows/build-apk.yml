@@ -93,6 +93,15 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Show Android build errors
+        if: failure()
+        working-directory: AstroTune design/android
+        run: |
+          ./gradlew assembleDebug --no-daemon > /tmp/build.log 2>&1 || true
+          grep -E "error:|Execution failed|FAILED|e: file" /tmp/build.log | head -40 > /tmp/errors.txt || true
+          while IFS= read -r line; do echo "::error::$line"; done < /tmp/errors.txt
+          cat /tmp/errors.txt
+
       - name: Stage release files
         run: |
           mkdir -p release
