@@ -25,7 +25,7 @@ export function GlassButton({
       }}
       aria-label={label}
       aria-pressed={active || undefined}
-      className={`glass-button-liquid relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-white transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] active:scale-[.97] hover:shadow-[0_0_18px_rgba(244,99,30,0.2)] ${active ? 'text-[#F4631E]' : ''} ${className}`}>
+      className={`glass-button-liquid relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-white transition-[transform,color,box-shadow] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] active:scale-[.97] ${active ? 'text-[#F4631E]' : ''} ${className}`}>
       
       <Icon size={20} strokeWidth={2} />
       {badge &&

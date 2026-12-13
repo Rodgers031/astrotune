@@ -31,8 +31,9 @@ function paramsToAlbum(albumTracks: Track[]): Album {
 export function AlbumPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentTrack, playTrack, toggleShuffle, shuffle, favorites, toggleFavorite, hasPlayed, tracks } =
+  const { currentTrack, playTrack, toggleShuffle, shuffle, favorites, toggleFavorite, hasPlayed, tracks, settings } =
     usePlayer();
+  const dayMode = settings.dayMode;
   const goBack = useBack('/library');
 
   // Albums are just groups of the songs on this device.
@@ -78,6 +79,41 @@ export function AlbumPage() {
 
   return (
     <div className="min-h-screen bg-[#0E0E10] text-white">
+      {dayMode ?
+      <header className="px-5 pt-5 md:px-8">
+        <div className="flex items-center justify-between">
+          <GlassButton
+            icon={ArrowLeftIcon}
+            label="Go back"
+            onClick={goBack} />
+
+          <GlassButton
+            icon={Share2Icon}
+            label="Share album"
+            onClick={() => {
+              const url = window.location.href;
+              if (navigator.share) void navigator.share({ title: album.title, url });
+              else void navigator.clipboard?.writeText(url);
+            }} />
+
+        </div>
+        <div className="mt-6 flex items-center gap-4">
+          <Artwork
+            src={album.art}
+            title={album.title}
+            className="neu-header-art h-20 w-20 shrink-0" />
+
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[.16em] text-[#9A9AA0]">
+              Album · {albumTracks.length} songs{album.year > 0 ? ` · ${album.year}` : ''}
+            </p>
+            <h1 className="neu-header-title mt-1 truncate text-[26px] font-bold tracking-[-.04em]">
+              {album.title}
+            </h1>
+            <p className="mt-1 truncate text-[13px] text-[#9A9AA0]">{album.artist}</p>
+          </div>
+        </div>
+      </header> :
       <header className="relative h-[430px] overflow-hidden md:h-[520px]">
         <Artwork
           src={album.art}
@@ -121,14 +157,44 @@ export function AlbumPage() {
             </span>
           </div>
         </div>
-      </header>
+      </header>}
 
       <div className="mx-auto w-full max-w-4xl">
         {/* Primary action row */}
+        {dayMode ?
+        <section className="flex items-center gap-3 px-5 pt-6 md:px-8">
+          <button
+            onClick={toggleAlbumFavorite}
+            className="neu-pill flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]"
+            aria-label={allFavorited ? 'Remove album from favorites' : 'Add album to favorites'}>
+
+            <HeartIcon
+              size={21}
+              fill={allFavorited ? 'currentColor' : 'none'}
+              className={allFavorited ? 'text-[#F4631E]' : 'text-white/70'} />
+
+          </button>
+          <button
+            onClick={() => first && handlePlay(first.id)}
+            className="neu-primary flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]"
+            aria-label={`Play ${album.title}`}>
+
+            <PlayIcon size={20} fill="currentColor" />
+            Play
+          </button>
+          <button
+            onClick={shuffleAlbum}
+            className="neu-pill flex h-12 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-[14px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]"
+            aria-label="Shuffle album">
+
+            <ShuffleIcon size={18} />
+            Shuffle
+          </button>
+        </section> :
         <section className="flex items-center justify-end gap-4 px-5 pt-6 md:px-8">
           <button
             onClick={toggleAlbumFavorite}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-colors hover:bg-[#303034] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-[background-color,transform] duration-150 hover:bg-[#303034] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
             aria-label={allFavorited ? 'Remove album from favorites' : 'Add album to favorites'}>
 
             <HeartIcon
@@ -139,33 +205,33 @@ export function AlbumPage() {
           </button>
           <button
             onClick={shuffleAlbum}
-            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-colors hover:bg-[#303034] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${shuffle ? 'text-[#F4631E]' : 'text-white/70'}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-[background-color,transform] duration-150 hover:bg-[#303034] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${shuffle ? 'text-[#F4631E]' : 'text-white/70'}`}
             aria-label="Shuffle album">
 
             <ShuffleIcon size={21} />
           </button>
           <button
             onClick={() => first && handlePlay(first.id)}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-lg shadow-[#F4631E]/25 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-lg shadow-[#F4631E]/25 transition-transform duration-150 active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label={`Play ${album.title}`}>
 
             <PlayIcon size={25} fill="currentColor" />
           </button>
-        </section>
+        </section>}
 
         {/* Track list */}
         <section className="px-5 pb-[170px] pt-6 md:px-8">
           {albumTracks.map((track, index) => {
             const isActive = currentTrack.id === track.id;
             return (
-              <div key={track.id} className="group flex min-h-[52px] items-center gap-3">
+              <div key={track.id} className={`group flex min-h-[52px] items-center gap-3${dayMode ? ' px-3' : ''}${dayMode && isActive ? ' neu-row-active' : ''}`}>
                 {/* Track number or waveform icon for now-playing */}
                 <button
                   onClick={() => handlePlay(track.id)}
                   className="flex w-8 items-center justify-center focus:outline-none"
                   aria-label={`Play ${track.title}`}>
 
-                  {isActive ?
+                  {isActive && !dayMode ?
                   <AudioLinesIcon
                     aria-label="Currently playing"
                     size={18}
@@ -173,7 +239,7 @@ export function AlbumPage() {
 
 
                   <span className="text-[13px] text-[#9A9AA0]">
-                      {index + 1}
+                      {dayMode ? String(index + 1).padStart(2, '0') : index + 1}
                     </span>
                   }
                 </button>
@@ -192,6 +258,12 @@ export function AlbumPage() {
                     {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
                   </span>
                 </button>
+                {dayMode && isActive &&
+                <AudioLinesIcon
+                  aria-label="Currently playing"
+                  size={18}
+                  className="shrink-0 text-[#F4631E]" />
+                }
               </div>);
 
           })}

@@ -47,7 +47,13 @@ const CLIENT_HEADER = 'AstroTune/1.0';
 const cache = new Map<string, LyricFetchResult | null>(); // null = confirmed "no lyrics"
 
 // --- Persistent cache: survives reloads so repeat plays skip the network ---
-const STORAGE_KEY = 'astrotune:lyrics-cache:v1';
+// v2 key is stable per song: artist + title ONLY. The old v1 key also
+// included album + duration, so a phone rescan (different duration probe,
+// changed album tag) missed a song whose lyrics were already stored.
+// Every fetched result (synced, plain, or confirmed "no lyrics") is saved
+// here, so replaying the same song days later — even offline — reuses it.
+const STORAGE_KEY = 'astrotune:lyrics-cache:v2';
+const OLD_STORAGE_KEY = 'astrotune:lyrics-cache:v1';
 const MAX_CACHE_ENTRIES = 200;
 
 function isLyricWord(value: unknown): value is LyricWord {
@@ -82,34 +88,104 @@ function loadPersistedCache(): void {
   try {
     if (typeof localStorage === 'undefined') return;
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-    const obj: unknown = JSON.parse(raw);
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
-    for (const [k, v] of Object.entries(obj)) {
-      if (isLyricFetchResult(v)) cache.set(k, v);
+    if (raw) {
+      const obj: unknown = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        for (const [k, v] of Object.entries(obj)) {
+          if (isLyricFetchResult(v)) cache.set(k, v);
+        }
+      }
     }
   } catch {
     /* corrupted storage — start fresh */
+    cache.clear();
+  }
+  migrateOldCache();
+}
+
+function preferLyrics(
+  candidate: LyricFetchResult | null,
+  existing: LyricFetchResult | null | undefined
+): LyricFetchResult | null {
+  if (existing === undefined) return candidate;
+  if (candidate === null) return existing;
+  if (existing === null) return candidate;
+  if (candidate.synced && !existing.synced) return candidate;
+  return existing;
+}
+
+/**
+ * Old v1 entries were keyed `${artist}::${title}::${album}::${duration}`.
+ * Re-key them to the stable v2 artist+title key so songs fetched before
+ * this change still replay offline. The v1 copy is removed only after the
+ * migrated entries are safely written under v2 (see persistCache).
+ */
+function migrateOldCache(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const raw = localStorage.getItem(OLD_STORAGE_KEY);
+    if (!raw) return;
+    const obj: unknown = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+    let migrated = false;
+    for (const [oldKey, v] of Object.entries(obj)) {
+      if (!isLyricFetchResult(v)) continue;
+      const parts = oldKey.split('::');
+      if (parts.length < 2) continue;
+      const key = stableKey(parts[0], parts[1]);
+      if (!key) continue;
+      const existing = cache.get(key);
+      const chosen = preferLyrics(v, existing);
+      if (chosen !== existing) {
+        cache.set(key, chosen);
+        migrated = true;
+      }
+    }
+    if (migrated) persistCache();
+  } catch {
+    /* corrupted old storage — ignore it, v2 entries still load */
   }
 }
 
-function persistCache(): void {
+function evictOldest(exemptKey?: string): boolean {
+  for (const k of cache.keys()) {
+    if (k === exemptKey) continue;
+    cache.delete(k);
+    return true;
+  }
+  return false;
+}
+
+function persistCache(exemptKey?: string): void {
   try {
     if (typeof localStorage === 'undefined') return;
     while (cache.size > MAX_CACHE_ENTRIES) {
-      const oldest = cache.keys().next();
-      if (oldest.done) break;
-      cache.delete(oldest.value);
+      if (!evictOldest(exemptKey)) break;
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(cache)));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(cache)));
+    } catch {
+      // Quota full: drop the oldest other song and retry once. Never drop
+      // the song just saved — that is the one the user just played.
+      if (!evictOldest(exemptKey)) return;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(cache)));
+    }
+    // v2 save succeeded, so migrated v1 entries are safe under the new key.
+    try {
+      localStorage.removeItem(OLD_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
   } catch {
     /* storage full/blocked — memory cache still works */
   }
 }
 
 function setCached(key: string, value: LyricFetchResult | null): void {
+  // Delete first so a re-saved song counts as most-recent for eviction.
+  cache.delete(key);
   cache.set(key, value);
-  persistCache();
+  persistCache(key);
 }
 
 loadPersistedCache();
@@ -363,8 +439,22 @@ function plainToLines(plain: string): LyricLine[] {
     .map((text, i) => ({ time: i * 0.001, text }));
 }
 
-function buildKey(artist: string, title: string, album?: string, duration?: number) {
-  return `${artist}::${title}::${album ?? ''}::${duration ?? ''}`.toLowerCase();
+/**
+ * Stable per-song storage key: known artist + title, lowercased.
+ * Placeholder artists ("<unknown>", "Unknown artist") collapse to a
+ * title-only key, so the same song found under either placeholder hits
+ * the same stored record. Album/duration are deliberately NOT in the
+ * key — they change across rescans and would orphan stored lyrics.
+ */
+function stableKey(artist: string, title: string): string {
+  const t = title.trim().toLowerCase();
+  if (!t) return '';
+  const a = isKnownTag(artist) ? artist.trim().toLowerCase() : '';
+  return `${a}::${t}`;
+}
+
+function buildKey(artist: string, title: string) {
+  return stableKey(artist, title);
 }
 
 // --- Query variants: broaden the search when the exact tags miss ---
@@ -552,7 +642,7 @@ export async function fetchLyrics(
   /** Ignore the cached answer (including a cached "no lyrics"). */
   force = false
 ): Promise<LyricFetchResult | null> {
-  const key = buildKey(artist, title, album, duration);
+  const key = buildKey(artist, title);
   if (!force) {
     const cached = cache.get(key);
     if (cached !== undefined) return cached;

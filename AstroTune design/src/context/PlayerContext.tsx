@@ -14,6 +14,13 @@ import { isStringArray, isStringListMap, loadStored, saveStored } from '../lib/s
 import { audioFormatFromMime, scanDeviceMusicDetailed } from '../lib/localMusic';
 import type { DeviceTrack } from '../lib/localMusic';
 import { fetchLyricsForTrack, getOverride, hasRealTiming } from '../utils/lyricsApi';
+import {
+  addMediaActionListener,
+  ensureNotificationPermission,
+  stopMediaState,
+  updateMediaState,
+} from '../lib/mediaPlayback';
+import { albumName, artistName } from '../utils/album';
 import type { RepeatMode, Track } from '../types/music';
 
 // ---------------------------------------------------------------------------
@@ -25,9 +32,11 @@ type Settings = {
   /** true = words light up one-by-one as they are sung (karaoke);
    *  false = only the whole current line highlights (normal). */
   wordSync: boolean;
+  /** true = light neumorphic day theme; false = classic dark theme. */
+  dayMode: boolean;
 };
 
-export const DEFAULT_SETTINGS: Settings = { codeLyrics: false, wordSync: true };
+export const DEFAULT_SETTINGS: Settings = { codeLyrics: false, wordSync: true, dayMode: false };
 
 type LyricsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'empty';
 
@@ -66,13 +75,11 @@ const RECENT_KEY = 'recent:v1';
  *  karaoke behaviour instead of discarding the whole saved object. */
 function isSettings(value: unknown): value is Settings {
   if (typeof value !== 'object' || value === null) return false;
-  const v = value as { codeLyrics?: unknown; wordSync?: unknown };
+  const v = value as { codeLyrics?: unknown; wordSync?: unknown; dayMode?: unknown };
   if (typeof v.codeLyrics !== 'boolean') return false;
-  if (v.wordSync === undefined) {
-    v.wordSync = DEFAULT_SETTINGS.wordSync;
-    return true;
-  }
-  return typeof v.wordSync === 'boolean';
+  if (v.wordSync === undefined) v.wordSync = DEFAULT_SETTINGS.wordSync;
+  if (v.dayMode === undefined) v.dayMode = DEFAULT_SETTINGS.dayMode;
+  return typeof v.wordSync === 'boolean' && typeof v.dayMode === 'boolean';
 }
 
 type PlayerContextValue = {
@@ -80,7 +87,6 @@ type PlayerContextValue = {
   currentTrack: Track;
   currentIndex: number;
   isPlaying: boolean;
-  progress: number;
   favorites: Set<string>;
   repeat: RepeatMode;
   shuffle: boolean;
@@ -114,6 +120,11 @@ type PlayerContextValue = {
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
+// Playback position lives in its own context: it changes ~10x/sec while
+// playing, and keeping it out of the main value stops the whole app
+// (library lists, settings, ...) re-rendering on every tick.
+const ProgressContext = createContext(0);
+
 function randomOtherIndex(length: number, current: number): number {
   if (length <= 1) return 0;
   const offset = Math.floor(Math.random() * (length - 1)) + 1;
@@ -131,7 +142,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgressState] = useState(0);
   // Favourites, mood tags, settings and recents are restored on launch, so a
   // restart does not silently wipe what the user already marked.
   const [favorites, setFavorites] = useState<Set<string>>(
@@ -158,6 +169,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // ---- Refs for stable async access ----
   const howlRef = useRef<Howl | null>(null);
+  const progressRef = useRef(0);
   const isPlayingRef = useRef(false);
   const repeatRef = useRef<RepeatMode>('off');
   const shuffleRef = useRef(false);
@@ -172,6 +184,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // browser File API exposes no path, so this is the best identity available.
   const localFileFingerprintsRef = useRef(new Map<string, string>());
   const lastLoadedTrackIdRef = useRef<string | null>(null);
+  // Transport actions for the native notification / lock-screen buttons.
+  // Refreshed on every render below, so the media-action listener (mounted
+  // once) always calls the current actions instead of a stale closure.
+  const transportActionsRef = useRef<{
+    togglePlay: () => void;
+    next: () => void;
+    previous: () => void;
+    seek: (value: number) => void;
+  }>({
+    togglePlay: () => undefined,
+    next: () => undefined,
+    previous: () => undefined,
+    seek: (_value: number) => undefined,
+  });
+  // Set when the user stops playback from the notification / lock screen:
+  // suppresses the paused-state publish that would immediately recreate
+  // the notification that was just dismissed.
+  const suppressMediaRef = useRef(false);
+  const notificationPermissionRequestedRef = useRef(false);
 
   // Keep refs in sync with state on every render
   isPlayingRef.current = isPlaying;
@@ -180,6 +211,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   currentIndexRef.current = currentIndex;
   currentTrackIdRef.current = currentTrack.id;
   queueRef.current = queue;
+  // Single writer for playback position: keeps the ref (read by previous())
+  // and the progress state (read only by progress consumers) in sync.
+  const updateProgress = (value: number) => {
+    progressRef.current = value;
+    setProgressState(value);
+  };
 
   // ---- Free object URLs created for picked files on unmount ----
   useEffect(() => {
@@ -409,7 +446,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (isSameTrack) {
         if (options.restartSame) {
           howlRef.current?.seek(0);
-          setProgress(0);
+          updateProgress(0);
         }
         currentIndexRef.current = nextIndex;
         isPlayingRef.current = shouldPlay;
@@ -427,7 +464,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       currentIndexRef.current = nextIndex;
       isPlayingRef.current = shouldPlay;
       setCurrentIndex(nextIndex);
-      setProgress(0);
+      updateProgress(0);
       setIsPlaying(shouldPlay);
       if (shouldPlay) resumeAudio();
     },
@@ -447,7 +484,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (repeatRef.current === 'one') {
       const howl = howlRef.current;
       howl?.seek(0);
-      setProgress(0);
+      updateProgress(0);
       if (shouldPlay) howl?.play();
       endHandledRef.current = false;
       return;
@@ -462,7 +499,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (repeatRef.current === 'off' && atFinalTrack) {
       isPlayingRef.current = false;
       setIsPlaying(false);
-      setProgress(items[index]?.duration ?? 0);
+      updateProgress(items[index]?.duration ?? 0);
       return;
     }
 
@@ -523,11 +560,70 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const howl = howlRef.current;
       if (!howl || !howl.playing()) return;
       const position = howl.seek();
-      if (typeof position === 'number' && Number.isFinite(position)) setProgress(position);
-    }, 250);
+      if (typeof position === 'number' && Number.isFinite(position)) updateProgress(position);
+    }, 100);
 
     return () => clearInterval(interval);
   }, [isPlaying, currentTrack.audioUrl, currentTrack.id]);
+
+  // ---- Background playback: notification / lock-screen controls ----
+  // Publishes the current song to the native foreground media service when
+  // the track or play state changes (NOT on every progress tick, so the
+  // native side is not spammed 10x/sec). The service keeps the WebView
+  // audio alive when the user switches apps or locks the screen.
+  useEffect(() => {
+    if (!isNative || !activeTrackId) return;
+    if (!isPlaying && suppressMediaRef.current) return;
+    if (isPlaying) suppressMediaRef.current = false;
+    const state = {
+      title: currentTrack.title,
+      artist: artistName(currentTrack),
+      album: albumName(currentTrack),
+      isPlaying,
+      durationMs: Math.round((currentTrack.duration || 0) * 1000),
+      positionMs: Math.round(progressRef.current * 1000),
+    };
+    // First play: ask for notification permission BEFORE publishing, so
+    // the notification is visible straight away when the user later
+    // leaves the app.
+    if (isPlaying && !notificationPermissionRequestedRef.current) {
+      notificationPermissionRequestedRef.current = true;
+      void ensureNotificationPermission()
+        .then(() => updateMediaState(state))
+        .catch(() => updateMediaState(state));
+      return;
+    }
+    void updateMediaState(state);
+  }, [
+    activeTrackId,
+    isPlaying,
+    currentTrack.title,
+    currentTrack.artist,
+    currentTrack.album,
+    currentTrack.duration,
+  ]);
+
+  // Notification / lock-screen buttons -> the existing transport logic.
+  useEffect(() => {
+    if (!isNative) return;
+    const remove = addMediaActionListener((event) => {
+      const actions = transportActionsRef.current;
+      if (event.action === 'togglePlay') {
+        actions.togglePlay();
+      } else if (event.action === 'next') {
+        actions.next();
+      } else if (event.action === 'previous') {
+        actions.previous();
+      } else if (event.action === 'seek' && typeof event.positionMs === 'number') {
+        actions.seek(event.positionMs / 1000);
+      } else if (event.action === 'stop') {
+        suppressMediaRef.current = true;
+        if (isPlayingRef.current) actions.togglePlay();
+        void stopMediaState();
+      }
+    });
+    return remove;
+  }, []);
 
   // ---- Context value (memoised) ----
   const value = useMemo<PlayerContextValue>(
@@ -536,7 +632,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       currentTrack,
       currentIndex,
       isPlaying,
-      progress,
       favorites,
       repeat,
       shuffle,
@@ -601,10 +696,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         void tapHaptic();
         if (!currentTrackIdRef.current) return;
         const howl = howlRef.current;
-        if (progress > 4) {
+        if (progressRef.current > 4) {
           // Restart current track
           if (howl) howl.seek(0);
-          setProgress(0);
+          updateProgress(0);
         } else {
           activateTrack(currentIndexRef.current - 1, { restartSame: true });
         }
@@ -617,7 +712,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const max = active.duration > 0 ? active.duration : value;
         const clamped = Math.max(0, Math.min(value, max));
         howl.seek(clamped);
-        setProgress(clamped);
+        updateProgress(clamped);
       },
 
       toggleFavorite: (id: string) => {
@@ -671,7 +766,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             : index;
         if (removingCurrent) {
           destroyHowl();
-          setProgress(0);
+          updateProgress(0);
           endHandledRef.current = false;
           currentTrackIdRef.current = nextItems[nextIndex].id;
         }
@@ -774,7 +869,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       currentTrack,
       currentIndex,
       isPlaying,
-      progress,
       favorites,
       repeat,
       shuffle,
@@ -791,7 +885,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  // Keep the notification transport actions pointing at the latest logic.
+  transportActionsRef.current = {
+    togglePlay: value.togglePlay,
+    next: value.next,
+    previous: value.previous,
+    seek: value.seek,
+  };
+
+  return (
+    <PlayerContext.Provider value={value}>
+      <ProgressContext.Provider value={progress}>{children}</ProgressContext.Provider>
+    </PlayerContext.Provider>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -802,4 +908,10 @@ export function usePlayer() {
   const value = useContext(PlayerContext);
   if (!value) throw new Error('usePlayer must be used inside PlayerProvider');
   return value;
+}
+
+/** Playback position in seconds. Updates ~10x/sec while playing; only
+ *  components that call this hook re-render on each tick. */
+export function useProgress() {
+  return useContext(ProgressContext);
 }

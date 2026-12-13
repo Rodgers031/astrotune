@@ -38,7 +38,16 @@ const LEAD_SECONDS = 0.12;
 
 function visibleOf(pieces: TypingPiece[], progress: number, offset: number): TypingPiece[] {
   // Apple causality: land chars slightly EAGER of the sung word, never trailing it.
-  return pieces.filter((p) => p.time + offset <= progress + LEAD_SECONDS);
+  const target = progress + LEAD_SECONDS - offset;
+  if (pieces.length === 0 || pieces[pieces.length - 1].time <= target) return pieces;
+  let lo = 0;
+  let hi = pieces.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (pieces[mid].time <= target) lo = mid + 1;
+    else hi = mid;
+  }
+  return pieces.slice(0, lo);
 }
 
 export function CodeLyrics({ track, lines, progress, offset, reduced, onSeek }: CodeLyricsProps) {

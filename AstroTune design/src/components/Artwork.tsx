@@ -33,6 +33,8 @@ export function Artwork({
       src={src}
       alt={`${title} artwork`}
       onError={() => setFailedSrc(src)}
+      loading={rounded === 'full' ? 'eager' : 'lazy'}
+      decoding="async"
       className={`object-cover ${radius} ${className}`} />);
 
 

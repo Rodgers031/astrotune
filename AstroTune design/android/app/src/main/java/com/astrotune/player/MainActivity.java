@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Must run before super.onCreate: Bridge is created there.
         registerPlugin(LocalMusicPlugin.class);
+        registerPlugin(MediaPlaybackPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

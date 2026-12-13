@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
 import { FilePlus2Icon, Loader2Icon, XIcon } from 'lucide-react';
 import type { Track } from '../types/music';
@@ -28,6 +28,48 @@ function formatOffset(value: number): string {
   return `${sign}${value.toFixed(1)}s`;
 }
 
+const LyricLine = memo(function LyricLine({
+  line,
+  index,
+  isActive,
+  wordSync,
+  progress,
+  offset,
+  onSeekLine,
+  registerRef,
+}: {
+  line: LineWithWords;
+  index: number;
+  isActive: boolean;
+  wordSync: boolean;
+  progress: number;
+  offset: number;
+  onSeekLine: (index: number) => void;
+  registerRef: (index: number, el: HTMLButtonElement | null) => void;
+}) {
+  const showWords = isActive && wordSync && !!line.words && line.words.length > 0;
+  return (
+    <button
+      ref={(el) => registerRef(index, el)}
+      onClick={() => onSeekLine(index)}
+      aria-label={`Seek to "${line.text}"`}
+      className={`block w-full py-3 text-left text-[22px] font-semibold leading-[1.45] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${isActive ? 'text-[#F4631E]' : 'text-white/40'}`}
+    >
+      {showWords
+        ? line.words!.map((word, i) => {
+            const sung = word.time + offset <= progress;
+            return (
+              <span key={`${word.time}-${i}`} className={sung ? 'text-[#F4631E]' : 'text-white/50'}>
+                {word.text}
+                {i < line.words!.length - 1 ? ' ' : ''}
+              </span>
+            );
+          })
+        : line.text}
+    </button>
+  );
+});
+
 export function LyricsSheet({
   open,
   onClose,
@@ -38,6 +80,7 @@ export function LyricsSheet({
   const dragControls = useDragControls();
   const lrcInputRef = useRef<HTMLInputElement>(null);
   const lineRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const prevActiveRef = useRef(-1);
   const { lyrics, lyricsStatus, lyricsSynced, lyricsSource, retryLyrics, seek, settings } = usePlayer();
   const [offset, setOffsetState] = useState(() => getOffset(track.id));
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -47,9 +90,10 @@ export function LyricsSheet({
     setOffsetState(getOffset(track.id));
     setUploadError(null);
     lineRefs.current = [];
+    prevActiveRef.current = -1;
   }, [track.id]);
 
-  const rawLines = (lyrics ?? []) as LineWithWords[];
+  const rawLines = useMemo(() => (lyrics ?? []) as LineWithWords[], [lyrics]);
   // Standard line-level LRC gets character-weighted estimated word timing
   // so every synced track gets karaoke; enhanced LRC passes through untouched.
   const lines = useMemo(
@@ -57,19 +101,45 @@ export function LyricsSheet({
     [rawLines, lyricsSynced, settings.wordSync],
   );
   const isEstimated = settings.wordSync && lines.some((line) => line.estimated);
-  const active =
-    lyricsSynced ?
-      lines.reduce((latest, line, index) => (line.time + offset <= progress ? index : latest), -1) :
-      -1;
+  const active = !lyricsSynced
+    ? -1
+    : (() => {
+        let lo = 0;
+        let hi = lines.length - 1;
+        let found = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (lines[mid].time + offset <= progress) {
+            found = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        return found;
+      })();
 
   // Spotify-style: keep the active line centered while the sheet is open.
   useEffect(() => {
     if (!open || active < 0) return;
+    const jumped = prevActiveRef.current >= 0 && Math.abs(active - prevActiveRef.current) > 1;
+    prevActiveRef.current = active;
     lineRefs.current[active]?.scrollIntoView({
       block: 'center',
-      behavior: reduced ? 'auto' : 'smooth',
+      behavior: reduced || jumped ? 'auto' : 'smooth',
     });
   }, [active, open, reduced]);
+
+  const handleSeekLine = useCallback(
+    (index: number) => {
+      const line = lines[index];
+      if (line) seek(Math.max(0, line.time + offset + 0.01));
+    },
+    [lines, offset, seek],
+  );
+  const registerLineRef = useCallback((index: number, el: HTMLButtonElement | null) => {
+    lineRefs.current[index] = el;
+  }, []);
 
   const nudge = (delta: number) => {
     setOffsetState((prev) => setOffset(track.id, prev + delta));
@@ -166,22 +236,6 @@ export function LyricsSheet({
     </div>
   );
 
-  const renderKaraokeLine = (line: LineWithWords, isActive: boolean) => {
-    if (!line.words || line.words.length === 0) return line.text;
-    return line.words.map((word, i) => {
-      const sung = isActive && word.time + offset <= progress;
-      return (
-        <span
-          key={`${word.time}-${i}`}
-          className={isActive ? (sung ? 'text-[#F4631E]' : 'text-white/50') : undefined}
-        >
-          {word.text}
-          {i < line.words!.length - 1 ? ' ' : ''}
-        </span>
-      );
-    });
-  };
-
   return (
     <AnimatePresence>
       {open &&
@@ -189,7 +243,7 @@ export function LyricsSheet({
           <motion.button
           aria-label="Close lyrics"
           onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/80 backdrop-blur-[2px]"
+          className="fixed inset-0 z-40 bg-black/80"
           initial={{
             opacity: 0
           }}
@@ -197,14 +251,15 @@ export function LyricsSheet({
             opacity: 1
           }}
           exit={{
-            opacity: 0
+            opacity: 0,
+            transition: { type: 'tween', duration: 0.12 },
           }} />
 
           <motion.section
           role="dialog"
           aria-modal="true"
           aria-labelledby="lyrics-title"
-          className="fixed bottom-0 left-0 right-0 z-50 mx-auto flex w-full max-w-xl sheet-panel flex-col overflow-hidden rounded-t-[28px] border border-white/[0.12] glass-frost"
+          className="fixed bottom-0 left-0 right-0 z-50 mx-auto flex w-full max-w-xl sheet-panel flex-col overflow-hidden rounded-t-[28px] border border-white/[0.12] glass-frost [will-change:transform]"
           drag={reduced ? false : 'y'}
           dragListener={false}
           dragControls={dragControls}
@@ -234,10 +289,12 @@ export function LyricsSheet({
           exit={
           reduced ?
           {
-            opacity: 0
+            opacity: 0,
+            transition: { type: 'tween', duration: 0.12 },
           } :
           {
-            y: '100%'
+            y: '100%',
+            transition: { type: 'tween', duration: 0.15, ease: 'easeIn' },
           }
           }
           transition={reduced ? { duration: 0.2 } : {
@@ -287,17 +344,17 @@ export function LyricsSheet({
                   <>
                     {offsetControls}
                     {lines.map((line, index) => (
-                      <button
+                      <LyricLine
                         key={index}
-                        ref={(el) => {
-                          lineRefs.current[index] = el;
-                        }}
-                        onClick={() => seek(Math.max(0, line.time + offset + 0.01))}
-                        aria-label={`Seek to "${line.text}"`}
-                        className={`block w-full py-3 text-left text-[22px] font-semibold leading-[1.45] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${index === active ? 'text-[#F4631E]' : 'text-white/40'}`}
-                      >
-                        {settings.wordSync ? renderKaraokeLine(line, index === active) : line.text}
-                      </button>
+                        line={line}
+                        index={index}
+                        isActive={index === active}
+                        wordSync={settings.wordSync}
+                        progress={index === active ? progress : 0}
+                        offset={offset}
+                        onSeekLine={handleSeekLine}
+                        registerRef={registerLineRef}
+                      />
                     ))}
                     <p className="mt-4 text-[12px] text-[#9A9AA0]">
                       {lyricsSource === 'lrclib'

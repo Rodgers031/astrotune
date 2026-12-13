@@ -41,13 +41,13 @@ export function BottomNav() {
         end={path === '/'}
         onClick={() => void tapHaptic()}
         className={({ isActive }) =>
-        `flex min-h-[52px] min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-3xl text-[10px] tracking-wide transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] active:scale-[.96] ${isActive ? 'text-white' : 'text-[#9A9AA0]'}`
+        `flex min-h-[52px] min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-3xl text-[10px] tracking-wide transition-[color,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] active:scale-[.96] ${isActive ? 'text-white' : 'text-[#9A9AA0]'}`
         }>
         
           {({ isActive }) =>
         <>
               <span
-            className={`flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 ${isActive ? 'nav-pill-active -translate-y-0.5 bg-[#F4631E]' : ''}`}>
+            className={`flex h-8 w-12 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ${isActive ? 'nav-pill-active -translate-y-0.5 bg-[#F4631E]' : ''}`}>
             
                 <Icon size={19} strokeWidth={isActive ? 2.5 : 1.8} />
               </span>

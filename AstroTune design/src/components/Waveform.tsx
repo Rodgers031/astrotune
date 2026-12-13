@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { formatTime } from '../utils/format';
 type WaveformProps = {
   value: number;
@@ -75,25 +75,12 @@ export function Waveform({
         }}>
 
         {bars.map((height, index) =>
-        <motion.span
+        <span
           key={index}
-          className={`flex-1 rounded-full ${index <= elapsed ? 'bg-[#F4631E]' : 'bg-[#4A4A4F]'}`}
-          animate={
-          !reduced && index > elapsed - 2 && index < elapsed + 3 ?
-          {
-            scaleY: [0.7, 1, 0.7]
-          } :
-          {
-            scaleY: 1
-          }
-          }
-          transition={{
-            duration: 0.8,
-            repeat: Infinity,
-            delay: index * 0.04
-          }}
+          className={`flex-1 rounded-full ${index <= elapsed ? 'bg-[#F4631E]' : 'bg-[#4A4A4F]'}${!reduced && index > elapsed - 2 && index < elapsed + 3 ? ' wave-bar' : ''}`}
           style={{
-            height: compact ? Math.max(3, height / 2) : height
+            height: compact ? Math.max(3, height / 2) : height,
+            animationDelay: `${index * 0.04}s`
           }} />
 
         )}

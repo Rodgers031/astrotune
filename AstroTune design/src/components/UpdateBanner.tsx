@@ -72,7 +72,7 @@ export function UpdateBanner() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 top-3 z-50 flex min-h-[44px] items-center gap-3 rounded-2xl border border-white/20 bg-[#1A1A1D]/90 px-4 py-3 shadow-lg backdrop-blur-xl"
+      className="fixed inset-x-3 top-3 z-50 flex min-h-[44px] items-center gap-3 rounded-2xl border border-white/20 bg-[#1A1A1D]/90 px-4 py-3 shadow-lg"
     >
       <p className="flex-1 text-sm text-white">
         New version{update.versionName ? ` ${update.versionName}` : ''} ready

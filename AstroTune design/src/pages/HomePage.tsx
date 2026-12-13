@@ -115,11 +115,11 @@ export function HomePage() {
             {searchOpen ? (
               <motion.div
                 key="search-expanded"
-                initial={{ width: 44, opacity: 0 }}
-                animate={{ width: '100%', opacity: 1 }}
-                exit={{ width: 44, opacity: 0 }}
+                initial={{ opacity: 0, scaleX: 0.98 }}
+                animate={{ opacity: 1, scaleX: 1 }}
+                exit={{ opacity: 0, scaleX: 0.98 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className="flex items-center"
+                className="flex flex-1 items-center origin-left"
               >
                 <div className="relative w-full">
                   <input
@@ -206,7 +206,7 @@ export function HomePage() {
                 <button
                   key={track.id}
                   onClick={() => handlePlay(track.id)}
-                  className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left transition-colors duration-150 active:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
                 >
                   <Artwork src={track.art} title={track.title} className="h-10 w-10 shrink-0" />
                   <span className="min-w-0 flex-1">
@@ -243,7 +243,7 @@ export function HomePage() {
               className="no-scrollbar -mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:-mx-8 md:px-8"
               initial={reduced ? false : 'hidden'}
               animate={reduced ? false : 'visible'}
-              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.07 } } }}
+              variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.04 } } }}
             >
               {filteredAlbums.slice(0, 5).map((album) => (
                 <motion.article
@@ -254,7 +254,7 @@ export function HomePage() {
                     visible: {
                       opacity: 1,
                       y: 0,
-                      transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+                      transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
                     },
                   }}
                 >
@@ -343,7 +343,7 @@ export function HomePage() {
               <button
                 key={track.id}
                 onClick={() => handlePlay(track.id)}
-                className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left transition-colors duration-150 active:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
               >
                 <Artwork src={track.art} title={track.title} className="h-10 w-10 shrink-0" />
                 <span className="min-w-0 flex-1">

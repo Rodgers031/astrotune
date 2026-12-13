@@ -19,7 +19,7 @@ import { GlassButton } from '../components/GlassButton';
 import { LyricsSheet } from '../components/LyricsSheet';
 import { Waveform } from '../components/Waveform';
 import { moods } from '../data/moods';
-import { usePlayer } from '../context/PlayerContext';
+import { usePlayer, useProgress } from '../context/PlayerContext';
 import { albumName, artistName } from '../utils/album';
 export function NowPlayingPage() {
   const goBack = useBack('/');
@@ -32,7 +32,6 @@ export function NowPlayingPage() {
     togglePlay,
     next,
     previous,
-    progress,
     seek,
     favorites,
     toggleFavorite,
@@ -44,13 +43,16 @@ export function NowPlayingPage() {
     toggleMood,
     setQueueOpen,
     audioError,
-    retryAudio
+    retryAudio,
+    settings
   } = usePlayer();
+  const progress = useProgress();
+  const dayMode = settings.dayMode;
 
   // GSAP continuous album art rotation (smoother than framer-motion for long-running spin)
   useEffect(() => {
     const el = artRef.current;
-    if (!el || reduced) return;
+    if (!el || reduced || dayMode) return;
 
     if (isPlaying) {
       const anim = gsap.to(el, {
@@ -63,7 +65,7 @@ export function NowPlayingPage() {
         anim.kill();
       };
     }
-  }, [isPlaying, reduced]);
+  }, [isPlaying, reduced, dayMode]);
 
   // Nothing loaded yet (fresh install, library still empty): show a way out
   // instead of a screen full of blank controls.
@@ -83,7 +85,7 @@ export function NowPlayingPage() {
     );
   }
   return (
-    <div className="relative mx-auto flex min-h-screen w-full max-w-xl flex-col overflow-x-hidden px-5 pb-7 pt-5 md:justify-center">
+    <div className={`relative mx-auto flex min-h-screen w-full max-w-xl flex-col overflow-x-hidden px-5 pb-7 pt-5 md:justify-center${dayMode ? ' neu-page' : ''}`}>
       <header className="flex items-center justify-between">
         <GlassButton
           icon={ArrowLeftIcon}
@@ -96,6 +98,14 @@ export function NowPlayingPage() {
           </p>
           <p className="mt-1.5 text-[11px] text-white/50">From your library</p>
         </div>
+        {dayMode ?
+        <motion.button
+          whileTap={reduced ? undefined : { scale: 0.93 }}
+          onClick={() => setQueueOpen(true)}
+          className="glass-button-liquid flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]"
+          aria-label="Open queue">
+          <ListMusicIcon size={20} />
+        </motion.button> :
         <motion.button
           whileTap={reduced ? undefined : { scale: 0.93 }}
           onClick={() => toggleFavorite(currentTrack.id)}
@@ -105,7 +115,7 @@ export function NowPlayingPage() {
           <HeartIcon
             size={20}
             fill={favorites.has(currentTrack.id) ? 'currentColor' : 'none'} />
-        </motion.button>
+        </motion.button>}
 
       </header>
       <section className="flex flex-1 flex-col justify-center py-6">
@@ -117,19 +127,30 @@ export function NowPlayingPage() {
           <Artwork
             src={currentTrack.art}
             title={currentTrack.title}
-            rounded="full"
-            className="aspect-square w-full border border-white/[0.12] shadow-2xl" />
+            rounded={dayMode ? 'md' : 'full'}
+            className={`aspect-square w-full${dayMode ? ' neu-art' : ' border border-white/[0.12] shadow-2xl'}`} />
 
-          <div className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-br from-transparent via-white/[0.08] to-transparent" />
+          <div className={`pointer-events-none absolute inset-0 ${dayMode ? 'rounded-[22px]' : 'rounded-full'} bg-gradient-to-br from-transparent via-white/[0.08] to-transparent`} />
           </div>
         </motion.div>
-        <div className="mt-8 text-center">
+        <div className={`mt-8 ${dayMode ? 'neu-title-row' : ''}`}>
+          {dayMode &&
+          <motion.button
+            whileTap={reduced ? undefined : { scale: 0.93 }}
+            onClick={() => toggleFavorite(currentTrack.id)}
+            className={`neu-title-heart flex h-11 w-11 shrink-0 items-center justify-center rounded-full glass-button-liquid focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824] ${favorites.has(currentTrack.id) ? 'text-[#F4631E]' : ''}`}
+            aria-label="Toggle favorite"
+            aria-pressed={favorites.has(currentTrack.id)}>
+            <HeartIcon size={20} fill={favorites.has(currentTrack.id) ? 'currentColor' : 'none'} />
+          </motion.button>}
+          <div className={dayMode ? 'min-w-0 flex-1 text-left' : 'text-center'}>
           <h1 className="truncate text-[28px] font-bold tracking-[-.03em] leading-tight">
             {currentTrack.title}
           </h1>
           <p className="mt-2.5 text-[14px] text-[#9A9AA0]">
             {artistName(currentTrack)} · {albumName(currentTrack)}
           </p>
+          </div>
         </div>
         <div className="mt-8">
           <Waveform
@@ -172,7 +193,7 @@ export function NowPlayingPage() {
             }
             }
             onClick={togglePlay}
-            className={`flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${isPlaying && !reduced ? 'play-pulse' : ''}`}
+            className={`flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] text-white shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${isPlaying && !reduced ? 'play-pulse' : ''}`}
             aria-label={isPlaying ? 'Pause' : 'Play'}>
 
             {isPlaying ?
@@ -213,7 +234,7 @@ export function NowPlayingPage() {
                 key={mood.id}
                 onClick={() => toggleMood(currentTrack.id, mood.id)}
                 aria-pressed={active}
-                className={`min-h-11 shrink-0 rounded-full px-4 text-[12px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${active ? 'bg-[#F4631E] text-white' : 'bg-[#1A1A1D] text-[#9A9AA0]'}`}
+                className={`neu-mood min-h-11 shrink-0 rounded-full px-4 text-[12px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824] ${active ? 'bg-[#F4631E] text-white' : 'bg-[#1A1A1D] text-[#9A9AA0]'}`}
                 whileTap={reduced ? undefined : { scale: 0.93 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 25 }}>
 
@@ -226,14 +247,14 @@ export function NowPlayingPage() {
           <motion.button
             whileTap={reduced ? undefined : { scale: 0.97 }}
             onClick={() => setLyricsOpen(true)}
-            className="glass-liquid min-h-11 rounded-full px-5 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]">
+            className="glass-liquid neu-pill min-h-11 rounded-full px-5 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]">
 
             Lyrics
           </motion.button>
           <motion.button
             whileTap={reduced ? undefined : { scale: 0.97 }}
             onClick={() => setQueueOpen(true)}
-            className="glass-liquid flex min-h-11 items-center gap-2 rounded-full px-5 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]">
+            className="glass-liquid neu-pill flex min-h-11 items-center gap-2 rounded-full px-5 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#121824]">
 
             <ListMusicIcon size={17} />
             Queue

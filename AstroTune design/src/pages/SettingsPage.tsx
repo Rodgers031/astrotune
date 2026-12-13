@@ -35,11 +35,11 @@ function Toggle({
       className="relative h-[31px] w-[51px] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1A1A1D]"
     >
       <span
-        className="absolute inset-0 rounded-[16px] transition-all duration-200 ease-out"
+        className="absolute inset-0 rounded-[16px] transition-[background-color] duration-200 ease-out"
         style={{ backgroundColor: checked ? '#F4631E' : 'rgba(58,58,63,1)' }}
       />
       <span
-        className="absolute rounded-[50%] shadow-lg transition-all duration-200 ease-out"
+        className="absolute rounded-[50%] shadow-lg transition-[left] duration-200 ease-out"
         style={{
           width: 27,
           height: 27,
@@ -215,7 +215,18 @@ export function SettingsPage() {
             Personalize
           </h2>
           <div className="rounded-[20px] bg-[#1A1A1D] px-3">
-            <Row icon={PaletteIcon} title="Appearance" detail="Dark · Astro Orange" />
+            <Row
+              icon={PaletteIcon}
+              title="Appearance"
+              detail={settings.dayMode ? 'Day · Light neumorphic' : 'Dark · Astro Orange'}
+              action={
+                <Toggle
+                  checked={settings.dayMode}
+                  onChange={() => toggleSetting('dayMode')}
+                  label="Day mode"
+                />
+              }
+            />
           </div>
         </section>
 

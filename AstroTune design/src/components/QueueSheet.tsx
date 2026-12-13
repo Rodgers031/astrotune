@@ -27,7 +27,7 @@ export function QueueSheet() {
       <>
           <motion.button
           aria-label="Close queue"
-          className="fixed inset-0 z-40 bg-black/80 backdrop-blur-[2px]"
+          className="fixed inset-0 z-40 bg-black/80"
           onClick={() => setQueueOpen(false)}
           initial={{
             opacity: 0
@@ -36,14 +36,15 @@ export function QueueSheet() {
             opacity: 1
           }}
           exit={{
-            opacity: 0
+            opacity: 0,
+            transition: { type: 'tween', duration: 0.12 },
           }} />
 
           <motion.section
           role="dialog"
           aria-modal="true"
           aria-labelledby="queue-title"
-          className="fixed bottom-0 left-0 right-0 z-50 mx-auto flex w-full max-w-xl sheet-panel flex-col overflow-hidden rounded-t-[28px] border border-white/[0.12] glass-frost shadow-2xl"
+          className="fixed bottom-0 left-0 right-0 z-50 mx-auto flex w-full max-w-xl sheet-panel flex-col overflow-hidden rounded-t-[28px] border border-white/[0.12] glass-frost shadow-2xl [will-change:transform]"
           drag={reduced ? false : 'y'}
           dragListener={false}
           dragControls={dragControls}
@@ -74,10 +75,12 @@ export function QueueSheet() {
           exit={
           reduced ?
           {
-            opacity: 0
+            opacity: 0,
+            transition: { type: 'tween', duration: 0.12 },
           } :
           {
-            y: '100%'
+            y: '100%',
+            transition: { type: 'tween', duration: 0.15, ease: 'easeIn' },
           }
           }
           transition={reduced ? { duration: 0.2 } : {

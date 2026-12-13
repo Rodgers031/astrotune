@@ -356,9 +356,9 @@ describe('fetchLyrics', () => {
 
   it('uses a valid persisted cache entry without a network request', async () => {
     localStorage.setItem(
-      'astrotune:lyrics-cache:v1',
+      'astrotune:lyrics-cache:v2',
       JSON.stringify({
-        'cached artist::cached song::::': {
+        'cached artist::cached song': {
           lines: [{ time: 2, text: 'Cached words' }],
           synced: true,
           source: 'lrclib',
@@ -376,15 +376,15 @@ describe('fetchLyrics', () => {
 
   it('ignores malformed persisted cache entries and re-fetches', async () => {
     localStorage.setItem(
-      'astrotune:lyrics-cache:v1',
+      'astrotune:lyrics-cache:v2',
       JSON.stringify({
-        'broken artist::broken song::::': { lines: 'not-an-array', synced: true, source: 'lrclib' },
-        'partial artist::partial song::::': {
+        'broken artist::broken song': { lines: 'not-an-array', synced: true, source: 'lrclib' },
+        'partial artist::partial song': {
           lines: [{ time: 'soon', text: 42 }],
           synced: true,
           source: 'lrclib',
         },
-        'valid artist::valid song::::': null,
+        'valid artist::valid song': null,
       })
     );
     const { fetchLyrics } = await loadApi();
@@ -399,6 +399,87 @@ describe('fetchLyrics', () => {
       synced: true,
     });
     await expect(fetchLyrics('Valid Artist', 'Valid Song')).resolves.toBeNull();
+  });
+
+  it('returns stored lyrics offline on a later play, with no network call', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const first = fetchLyrics('Offline Artist', 'Offline Song');
+    await vi.runAllTimersAsync();
+    const firstResult = await first;
+    expect(firstResult).toMatchObject({ synced: true });
+    // The stored record survives in localStorage, not just in memory.
+    expect(localStorage.getItem('astrotune:lyrics-cache:v2')).toContain('offline artist::offline song');
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    await expect(fetchLyrics('Offline Artist', 'Offline Song')).resolves.toEqual(firstResult);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('hits the same stored record when album or duration tags change', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const first = fetchLyrics('Stable Artist', 'Stable Song', 'First Album', 180);
+    await vi.runAllTimersAsync();
+    await first;
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    await expect(
+      fetchLyrics('Stable Artist', 'Stable Song', 'Different Album', 999)
+    ).resolves.toMatchObject({ synced: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses one stored record for every unknown-artist spelling', async () => {
+    localStorage.setItem(
+      'astrotune:lyrics-cache:v2',
+      JSON.stringify({
+        '::mystery song': {
+          lines: [{ time: 1, text: 'Stored words' }],
+          synced: true,
+          source: 'lrclib',
+        },
+      })
+    );
+    const { fetchLyrics } = await loadApi();
+    await expect(fetchLyrics('<unknown>', 'Mystery Song')).resolves.toMatchObject({
+      lines: [{ time: 1, text: 'Stored words' }],
+    });
+    await expect(fetchLyrics('Unknown artist', 'Mystery Song')).resolves.toMatchObject({
+      lines: [{ time: 1, text: 'Stored words' }],
+    });
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    await expect(fetchLyrics('Unknown Artist', 'Mystery Song')).resolves.toMatchObject({ synced: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores a completely corrupt persisted cache and re-fetches', async () => {
+    localStorage.setItem('astrotune:lyrics-cache:v2', '{this is not json');
+    const { fetchLyrics } = await loadApi();
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const request = fetchLyrics('Corrupt Artist', 'Corrupt Song');
+    await vi.runAllTimersAsync();
+    await expect(request).resolves.toMatchObject({ synced: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('migrates old v1 stored lyrics to the stable key without a network request', async () => {
+    localStorage.setItem(
+      'astrotune:lyrics-cache:v1',
+      JSON.stringify({
+        'old artist::old song::old album::214': {
+          lines: [{ time: 3, text: 'Old stored words' }],
+          synced: true,
+          source: 'lrclib',
+        },
+      })
+    );
+    const { fetchLyrics } = await loadApi();
+    await expect(fetchLyrics('Old Artist', 'Old Song', 'Any Album', 123)).resolves.toEqual({
+      lines: [{ time: 3, text: 'Old stored words' }],
+      synced: true,
+      source: 'lrclib',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('astrotune:lyrics-cache:v2')).toContain('old artist::old song');
   });
 
   it('ignores malformed persisted offsets', async () => {

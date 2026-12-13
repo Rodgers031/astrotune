@@ -91,8 +91,10 @@ button { -webkit-tap-highlight-color: transparent; }
   50% { opacity: 1; }
 }
 .mini-glow { background: radial-gradient(ellipse 80% 90% at 50% 100%, rgba(244,99,30,0.22) 0%, transparent 70%); animation: glow-pulse 3s ease-in-out infinite; }
-.glow-pulse { animation: none; }
-.play-pulse { box-shadow: 0 0 0 6px rgba(244,99,30,0.16), 0 20px 60px rgba(0,0,0,.3); animation: none; }
+@keyframes eq-bounce { 0%, 100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+.eq-bar { animation: eq-bounce 0.7s ease-in-out infinite; }
+@keyframes wave-pulse-bar { 0%, 100% { transform: scaleY(0.7); } 50% { transform: scaleY(1); } }
+.wave-bar { animation: wave-pulse-bar 0.8s ease-in-out infinite; }
 /* Static playing glow — cheap to composite, no per-frame box-shadow cost (§11).
    The spinning vinyl + waveform already carry the "playing" motion. */
 .play-pulse { box-shadow: 0 0 0 6px rgba(244,99,30,0.16), 0 20px 60px rgba(0,0,0,.3); }
@@ -102,7 +104,6 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .sheet-panel { height: 85vh; height: 85dvh; }
 .glow-pulse { animation: glow-pulse 3s ease-in-out infinite; }
-.play-pulse { animation: play-pulse 1.5s ease-in-out infinite; }
 .orange-pulse { animation: orange-pulse 2s ease-in-out infinite; }
 @supports not (backdrop-filter: blur(0)) {
   .glass, .glass-liquid, .glass-frost, .glass-nav, .glass-button, .glass-button-liquid {
@@ -111,3 +112,64 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ===== Day mode: light neumorphic (scoped — dark theme untouched when off) ===== */
+html.day-root { color-scheme: light; background: #F0F3F6; }
+html.day-root body, html.day-root #root { background: #F0F3F6; }
+.day-mode {
+  background: #F0F3F6;
+  color: #121824;
+  --neu-raised: 10px 10px 22px rgba(163,177,198,.5), -8px -8px 22px rgba(255,255,255,.9);
+  --neu-well: inset 4px 4px 9px rgba(163,177,198,.45), inset -4px -4px 9px rgba(255,255,255,.85);
+  --neu-dark: 0 12px 26px rgba(18,24,36,.28);
+}
+.day-mode .bg-\[\#0E0E10\], .day-mode .bg-\[\#1A1A1D\], .day-mode .bg-\[\#242428\] { background-color: #F0F3F6 !important; }
+.day-mode .text-white { color: #121824 !important; }
+.day-mode .text-white\/70, .day-mode .text-white\/60, .day-mode .text-white\/50 { color: rgba(18,24,36,.55) !important; }
+.day-mode .text-\[\#9A9AA0\] { color: rgba(18,24,36,.55) !important; }
+.day-mode .border-white\/\[0\.12\] { border-color: rgba(18,24,36,.08) !important; }
+.day-mode .glass, .day-mode .glass-liquid, .day-mode .glass-frost, .day-mode .glass-nav, .day-mode .glass-button, .day-mode .glass-button-liquid {
+  background: #F0F3F6;
+  border: 1px solid rgba(255,255,255,.65);
+  box-shadow: var(--neu-raised);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.day-mode .nav-pill-active { box-shadow: var(--neu-dark); }
+.day-mode .photo-scrim { background: linear-gradient(to bottom, rgba(240,243,246,.55) 0%, rgba(240,243,246,0) 40%, rgba(240,243,246,.92) 88%, #F0F3F6 100%); }
+.day-mode .art-fallback { background: linear-gradient(145deg, #DCE3EA, #C4CFDB); border-color: rgba(255,255,255,.6); }
+.day-mode .play-pulse { box-shadow: 0 0 0 6px rgba(18,24,36,.14), var(--neu-dark); }
+.day-mode .neu-art { border-radius: 22px !important; box-shadow: var(--neu-raised) !important; border: 1px solid rgba(255,255,255,.7) !important; }
+.day-mode .neu-row-active { background: #FFFFFF; border-radius: 16px; box-shadow: var(--neu-raised); }
+.day-mode .neu-primary { background: #121824 !important; color: #FFFFFF !important; box-shadow: var(--neu-dark); }
+.day-mode .neu-primary:hover { background: #121824 !important; }
+.day-mode .neu-pill { background: #F0F3F6 !important; color: #121824 !important; border: 1px solid rgba(255,255,255,.65); box-shadow: var(--neu-raised); }
+.day-mode .neu-well { background: #F0F3F6; border-radius: 18px; box-shadow: var(--neu-well); }
+.day-mode .neu-wave-played { background: #121824 !important; }
+.day-mode .neu-wave-rest { background: #D3DCE6 !important; }
+.day-mode .neu-header-title { color: #121824 !important; }
+.day-mode .neu-header-art { border-radius: 18px !important; box-shadow: var(--neu-raised) !important; }
+.day-mode .neu-mini { background: #121824; border-color: rgba(255,255,255,.14); box-shadow: var(--neu-dark); }
+.day-mode .neu-mini .glass-frost { box-shadow: none; }
+.day-mode .bg-\[\#4A4A4F\] { background-color: #D3DCE6 !important; }
+.day-mode .bg-\[\#F4631E\] { background-color: #121824 !important; }
+.day-mode .shadow-\[\#F4631E\]\/25 { box-shadow: var(--neu-dark) !important; }
+.day-mode .mini-glow { background: radial-gradient(ellipse 80% 90% at 50% 100%, rgba(18,24,36,.16) 0%, transparent 70%); }
+.day-mode .eq-bar { background: #121824 !important; }
+.day-mode .bg-\[\#F4631E\]\/15 { background-color: rgba(18,24,36,.08) !important; }
+.day-mode .text-\[\#F4631E\] { color: #121824 !important; }
+.day-mode .focus-visible\:ring-white:focus-visible { --tw-ring-color: #121824 !important; }
+.day-mode .hover\:scale-105:hover { transform: none !important; }
+.day-mode ::selection { background: #121824; color: #FFFFFF; }
+.neu-page .neu-title-heart { display: none; }
+.neu-page .neu-title-row { display: flex; align-items: center; gap: 12px; }
+.neu-page .neu-queue-btn { display: none; }
+.day-mode .neu-page .neu-queue-btn { display: flex !important; }
+.day-mode .neu-page .neu-title-heart { display: flex !important; }
+/* Bright-orange elements turn dark in day mode — keep their icons/text white
+   (main play button, active mood chip, nav active pill icon, empty states). */
+.day-mode .bg-\[\#F4631E\] { color: #FFFFFF !important; }
+/* Mini-player keeps its dark pill in day mode (see .neu-mini):
+   its text/icons stay light and the orange eq/progress accents stay orange. */
+.day-mode .neu-mini .bg-\[\#F4631E\] { background-color: #F4631E !important; }
+.day-mode .neu-mini .text-white { color: #FFFFFF !important; }
+.day-mode .neu-mini .text-\[\#9A9AA0\] { color: rgba(255,255,255,.62) !important; }
