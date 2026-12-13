@@ -145,4 +145,4 @@ jobs:
         working-directory: AstroTune design
         env:
           CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
-        run: npx --yes @capgo/cli@latest bundle upload --channel production --apikey "$CAPGO_TOKEN" --bundle "$GITHUB_SHA" --version-exists-ok
+        run: npx --yes @capgo/cli@latest bundle upload --channel production --apikey "$CAPGO_TOKEN" --bundle "1.${{ github.run_number }}.0" --version-exists-ok
