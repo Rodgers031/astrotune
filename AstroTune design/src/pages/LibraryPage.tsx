@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ArrowDownUpIcon, AudioLinesIcon, MoreHorizontalIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowDownUpIcon, AudioLinesIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Artwork } from '../components/Artwork';
@@ -7,6 +7,7 @@ import { FilterChip } from '../components/FilterChip';
 import { GlassButton } from '../components/GlassButton';
 import { usePlayer } from '../context/PlayerContext';
 import { isNative } from '../lib/native';
+import { albumId, albumName, artistName } from '../utils/album';
 import { formatTime } from '../utils/format';
 import type { LibraryView, SortMode } from '../types/music';
 
@@ -41,6 +42,16 @@ export function LibraryPage() {
   const [view, setView] = useState<LibraryView>(
     initialView === 'albums' || initialView === 'artists' || initialView === 'favorites' ? initialView : 'songs'
   );
+  // Keep the tab in sync when navigating between /library URLs with
+  // different ?view= params without remounting (e.g. bottom bar vs Home
+  // chips). Clicking a tab here doesn't change the URL, so it won't loop.
+  const [prevViewParam, setPrevViewParam] = useState<string | null>(initialView);
+  if (initialView !== prevViewParam) {
+    setPrevViewParam(initialView);
+    setView(
+      initialView === 'albums' || initialView === 'artists' || initialView === 'favorites' ? initialView : 'songs'
+    );
+  }
   const [sort, setSort] = useState<SortMode>('dateAdded');
   const { currentTrack, playTrack, favorites, tracks, addLocalTracks, rescanDeviceMusic } = usePlayer();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -61,6 +72,8 @@ export function LibraryPage() {
         );
       } else if (result.status === 'denied') {
         setScanStatus('Permission denied. In phone Settings → Apps → AstroTune → Permissions, allow Music/Audio (or Files), then tap Scan again.');
+      } else if (result.status === 'error') {
+        setScanStatus(`Scan failed: ${result.message} — tap Scan again, or use Add music to pick files.`);
       } else {
         setScanStatus('Scanning works in the installed app, not in the browser.');
       }
@@ -81,22 +94,24 @@ export function LibraryPage() {
   };
 
   const artists = Array.from(
-    new Map(tracks.map((track) => [track.artist, track])).values()
+    new Map(tracks.map((track) => [artistName(track), track])).values()
   );
 
   // Derive albums from the live track list so songs on this phone
   // (and files picked by the user) also appear under Albums.
-  const albums = Array.from(new Set(tracks.map((track) => track.album))).map((title) => {
-    const albumTracks = tracks.filter((track) => track.album === title);
+  const albums = Array.from(new Set(tracks.map((track) => albumName(track)))).map((title) => {
+    const albumTracks = tracks.filter((track) => albumName(track) === title);
     return {
-      id: title.toLowerCase().replace(/\s/g, '-'),
+      id: albumId(title),
       title,
-      artist: albumTracks[0].artist,
+      artist: artistName(albumTracks[0]),
       art: albumTracks[0].art,
       year: albumTracks[0].year,
       trackIds: albumTracks.map((track) => track.id),
     };
   });
+
+  const favoriteTracks = tracks.filter((t) => favorites.has(t.id));
 
   const sorted = useMemo(
     () =>
@@ -105,9 +120,11 @@ export function LibraryPage() {
           ? b.duration - a.duration
           : sort === 'dateAdded'
             ? b.dateAdded.localeCompare(a.dateAdded)
-            : a[sort].localeCompare(b[sort])
+            : sort === 'artist'
+              ? artistName(a).localeCompare(artistName(b))
+              : a[sort].localeCompare(b[sort])
       ),
-    [sort]
+    [tracks, sort]
   );
 
   const cycleSort = () =>
@@ -204,7 +221,7 @@ export function LibraryPage() {
             initial={reduced ? false : "hidden"}
             animate={reduced ? false : "visible"}
           >
-            {sorted.map((track) => {
+            {sorted.map((track, index) => {
               const isActive = currentTrack.id === track.id;
               return (
                 <motion.div key={track.id} variants={itemVariants}>
@@ -223,7 +240,7 @@ export function LibraryPage() {
                         />
                       ) : (
                         <span className="text-[13px] text-[#9A9AA0]">
-                          {sorted.indexOf(track) + 1}
+                          {index + 1}
                         </span>
                       )}
                     </button>
@@ -239,17 +256,10 @@ export function LibraryPage() {
                         {track.title}
                       </span>
                       <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
-                        {track.artist} · {formatTime(track.duration)}
+                        {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
                       </span>
                     </button>
 
-                    {/* Overflow menu */}
-                    <button
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-[#9A9AA0] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-                      aria-label={`More options for ${track.title}`}
-                    >
-                      <MoreHorizontalIcon size={18} />
-                    </button>
                   </div>
                 </motion.div>
               );
@@ -282,7 +292,7 @@ export function LibraryPage() {
                 {album.title}
               </h2>
               <p className="mt-1 truncate text-[12px] text-[#9A9AA0]">
-                {album.artist} · {album.year}
+                {album.artist}{album.year > 0 ? ` · ${album.year}` : ''}
               </p>
             </motion.button>
           ))}
@@ -298,20 +308,20 @@ export function LibraryPage() {
         >
           {artists.map((artist) => (
             <motion.button
-              key={artist.artist}
+              key={artistName(artist)}
               variants={gridItemVariants}
               whileTap={reduced ? undefined : { scale: 0.97 }}
-              onClick={() => navigate(`/search?q=${encodeURIComponent(artist.artist)}`)}
+              onClick={() => navigate(`/search?q=${encodeURIComponent(artistName(artist))}`)}
               className="min-w-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
             >
               <Artwork
                 src={artist.art}
-                title={artist.artist}
+                title={artistName(artist)}
                 rounded="full"
                 className="mx-auto aspect-square w-full max-w-[210px] grayscale"
               />
               <h2 className="mt-3 truncate text-[15px] font-semibold">
-                {artist.artist}
+                {artistName(artist)}
               </h2>
               <p className="mt-1 text-[12px] text-[#9A9AA0]">Artist</p>
             </motion.button>
@@ -321,13 +331,13 @@ export function LibraryPage() {
 
       {view === 'favorites' && (
         <section className="mt-6">
-          {favorites.size > 0 ? (
+          {favoriteTracks.length > 0 ? (
             <motion.div
               variants={containerVariants}
               initial={reduced ? false : "hidden"}
               animate={reduced ? false : "visible"}
             >
-              {tracks.filter((t) => favorites.has(t.id)).map((track) => {
+              {favoriteTracks.map((track, index) => {
                 const isActive = currentTrack.id === track.id;
                 return (
                   <motion.div key={track.id} variants={itemVariants}>
@@ -345,7 +355,7 @@ export function LibraryPage() {
                           />
                         ) : (
                           <span className="text-[13px] text-[#9A9AA0]">
-                            {tracks.filter((t) => favorites.has(t.id)).indexOf(track) + 1}
+                            {index + 1}
                           </span>
                         )}
                       </button>
@@ -359,7 +369,7 @@ export function LibraryPage() {
                           {track.title}
                         </span>
                         <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
-                          {track.artist} · {formatTime(track.duration)}
+                          {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
                         </span>
                       </button>
                     </div>

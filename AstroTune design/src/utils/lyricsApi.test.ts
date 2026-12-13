@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
 
 function mockResponse(status: number, body: unknown = null): Response {
   return {
@@ -17,6 +18,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.resetModules();
+  localStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(0);
   fetchMock = vi.fn();
@@ -99,6 +101,40 @@ describe('fetchLyrics', () => {
       source: 'plain',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches by title only when the artist tag is a placeholder (phone MediaStore)', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(200, [syncedResult]));
+
+    const request = fetchLyrics('Unknown artist', 'Blinding Lights', 'Unknown album');
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({ synced: true, source: 'lrclib' });
+    const urls = fetchMock.mock.calls.map(([url]) => new URL(url as string));
+    expect(urls.map((url) => url.pathname)).toEqual(['/api/get-cached', '/api/search']);
+    expect(urls.every((url) => !url.searchParams.has('artist_name'))).toBe(true);
+    expect(urls[0].searchParams.get('track_name')).toBe('Blinding Lights');
+    expect(urls[1].searchParams.get('q')).toBe('Blinding Lights');
+    expect(urls.every((url) => !url.searchParams.has('album_name'))).toBe(true);
+  });
+
+  it('drops placeholder album tags but keeps a real artist tag', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(200, [syncedResult]));
+
+    const request = fetchLyrics('Real Artist', 'Real Song', '<unknown>');
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({ synced: true });
+    const urls = fetchMock.mock.calls.map(([url]) => new URL(url as string));
+    expect(urls.every((url) => !url.searchParams.has('album_name'))).toBe(true);
+    expect(urls[0].searchParams.get('artist_name')).toBe('Real Artist');
   });
 
   it('caches a confirmed null only after all lookup variants return no lyrics', async () => {
@@ -213,5 +249,166 @@ describe('fetchLyrics', () => {
     await vi.runAllTimersAsync();
     await expect(retry).resolves.toMatchObject({ synced: true });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a 400 from an exact lookup as a miss and still searches', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(mockResponse(400))
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(200, [syncedResult]));
+
+    const request = fetchLyrics('Bad Request Artist', 'Bad Request Song');
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({ synced: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores title-only search results that are a different song', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(
+        mockResponse(200, [
+          { trackName: 'Something Else Entirely', syncedLyrics: '[00:01.00]Wrong song' },
+          { trackName: 'Intro', syncedLyrics: '[00:02.00]Right song' },
+        ]),
+      );
+
+    const request = fetchLyrics('Unknown artist', 'Intro');
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({
+      lines: [{ time: 2, text: 'Right song' }],
+    });
+  });
+
+  it('ignores a title-only get-cached hit that is a different song', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(
+        mockResponse(200, {
+          trackName: 'Some Other Song',
+          duration: 180,
+          syncedLyrics: '[00:01.00]Wrong song words',
+        })
+      )
+      .mockResolvedValueOnce(
+        mockResponse(200, [
+          { trackName: 'Intro', duration: 180, syncedLyrics: '[00:02.00]Right song words' },
+        ])
+      );
+
+    const request = fetchLyrics('Unknown artist', 'Intro');
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({
+      lines: [{ time: 2, text: 'Right song words' }],
+    });
+  });
+
+  it('rejects a get-cached hit whose duration is far off', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(
+        mockResponse(200, {
+          trackName: 'My Song',
+          duration: 320,
+          syncedLyrics: '[00:01.00]Long live version',
+        })
+      )
+      .mockResolvedValueOnce(
+        mockResponse(200, {
+          trackName: 'My Song',
+          duration: 201,
+          syncedLyrics: '[00:03.00]Studio version',
+        })
+      );
+
+    const request = fetchLyrics('Some Artist', 'My Song', undefined, 200);
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toMatchObject({
+      lines: [{ time: 3, text: 'Studio version' }],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-queries the server after a cached miss when forced', async () => {
+    const { fetchLyrics } = await loadApi();
+    fetchMock
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(404))
+      .mockResolvedValueOnce(mockResponse(200, []));
+
+    const miss = fetchLyrics('Later Artist', 'Later Song');
+    await vi.runAllTimersAsync();
+    await expect(miss).resolves.toBeNull();
+
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const forced = fetchLyrics('Later Artist', 'Later Song', undefined, undefined, undefined, true);
+    await vi.runAllTimersAsync();
+
+    await expect(forced).resolves.toMatchObject({ synced: true });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('uses a valid persisted cache entry without a network request', async () => {
+    localStorage.setItem(
+      'astrotune:lyrics-cache:v1',
+      JSON.stringify({
+        'cached artist::cached song::::': {
+          lines: [{ time: 2, text: 'Cached words' }],
+          synced: true,
+          source: 'lrclib',
+        },
+      })
+    );
+    const { fetchLyrics } = await loadApi();
+    await expect(fetchLyrics('Cached Artist', 'Cached Song')).resolves.toEqual({
+      lines: [{ time: 2, text: 'Cached words' }],
+      synced: true,
+      source: 'lrclib',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ignores malformed persisted cache entries and re-fetches', async () => {
+    localStorage.setItem(
+      'astrotune:lyrics-cache:v1',
+      JSON.stringify({
+        'broken artist::broken song::::': { lines: 'not-an-array', synced: true, source: 'lrclib' },
+        'partial artist::partial song::::': {
+          lines: [{ time: 'soon', text: 42 }],
+          synced: true,
+          source: 'lrclib',
+        },
+        'valid artist::valid song::::': null,
+      })
+    );
+    const { fetchLyrics } = await loadApi();
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const request = fetchLyrics('Broken Artist', 'Broken Song');
+    await vi.runAllTimersAsync();
+    await expect(request).resolves.toMatchObject({ synced: true });
+    fetchMock.mockResolvedValueOnce(mockResponse(200, syncedResult));
+    const partial = fetchLyrics('Partial Artist', 'Partial Song');
+    await vi.runAllTimersAsync();
+    await expect(partial).resolves.toMatchObject({
+      synced: true,
+    });
+    await expect(fetchLyrics('Valid Artist', 'Valid Song')).resolves.toBeNull();
+  });
+
+  it('ignores malformed persisted offsets', async () => {
+    localStorage.setItem(
+      'astrotune:lyrics-offset:v1',
+      JSON.stringify({ 'track-a': 'fast', 'track-b': null, 'track-c': 1.5 })
+    );
+    const { getOffset } = await loadApi();
+    expect(getOffset('track-a')).toBe(0);
+    expect(getOffset('track-b')).toBe(0);
+    expect(getOffset('track-c')).toBe(1.5);
   });
 });

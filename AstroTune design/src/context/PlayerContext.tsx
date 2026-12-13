@@ -1,18 +1,18 @@
 import { Howl, Howler } from 'howler';
-import React, {
+import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  createContext,
-  useContext,
+  type ReactNode,
 } from 'react';
-import { tracks as allTracks } from '../data/mockData';
 import { isNative, tapHaptic } from '../lib/native';
+import { isStringArray, isStringListMap, loadStored, saveStored } from '../lib/storage';
 import { audioFormatFromMime, scanDeviceMusicDetailed } from '../lib/localMusic';
 import type { DeviceTrack } from '../lib/localMusic';
-import { getAudioUrl, preloadAll, releaseAll } from '../utils/synthAudio';
 import { fetchLyricsForTrack, getOverride, hasRealTiming } from '../utils/lyricsApi';
 import type { RepeatMode, Track } from '../types/music';
 
@@ -21,10 +21,6 @@ import type { RepeatMode, Track } from '../types/music';
 // ---------------------------------------------------------------------------
 
 type Settings = {
-  gapless: boolean;
-  crossfade: boolean;
-  resume: boolean;
-  shortClips: boolean;
   codeLyrics: boolean;
 };
 
@@ -32,12 +28,45 @@ type LyricsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'empty';
 
 type DeviceScanOutcome =
   | { status: 'ok'; found: number }
-  | { status: 'denied' | 'unsupported' };
+  | { status: 'denied' | 'unsupported' }
+  | { status: 'error'; message: string };
 
+/**
+ * Placeholder shown before the library has anything in it (first launch,
+ * permission not granted yet). Its empty id never matches a real track, so
+ * every "is this the current track" comparison stays false.
+ */
+const EMPTY_TRACK: Track = {
+  id: '',
+  title: 'Nothing playing',
+  artist: '',
+  album: '',
+  duration: 0,
+  year: 0,
+  dateAdded: '',
+  moods: [],
+};
+
+// ---------------------------------------------------------------------------
+// Saved preferences (restored on launch)
+// ---------------------------------------------------------------------------
+
+const FAVORITES_KEY = 'favorites:v1';
+const MOODS_KEY = 'moods:v1';
+const SETTINGS_KEY = 'settings:v1';
+const RECENT_KEY = 'recent:v1';
+
+/** Shape check for stored settings: a bad entry must not break launch. */
+function isSettings(value: unknown): value is Settings {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { codeLyrics?: unknown }).codeLyrics === 'boolean'
+  );
+}
 
 type PlayerContextValue = {
   tracks: Track[];
-  queue: Track[];
   currentTrack: Track;
   currentIndex: number;
   isPlaying: boolean;
@@ -48,7 +77,6 @@ type PlayerContextValue = {
   queueOpen: boolean;
   moodTags: Record<string, string[]>;
   settings: Settings;
-  isLoading: boolean;
   hasPlayed: boolean;
   recentlyPlayed: string[];
   lyrics: { time: number; text: string }[] | null;
@@ -57,8 +85,6 @@ type PlayerContextValue = {
   lyricsSource: 'embedded' | 'lrclib' | 'plain' | 'file' | null;
   retryLyrics: () => void;
   playTrack: (id: string) => void;
-  playCollection: (trackIds: string[], startId?: string, options?: { shuffle?: boolean }) => void;
-  reorderQueue: (trackIds: string[]) => void;
   togglePlay: () => void;
   next: () => void;
   previous: () => void;
@@ -88,51 +114,54 @@ function randomOtherIndex(length: number, current: number): number {
 // Provider
 // ---------------------------------------------------------------------------
 
-export function PlayerProvider({ children }: { children: React.ReactNode }) {
-  // ---- State (kept from original) ----
-  const [catalog, setCatalog] = useState<Track[]>(allTracks);
-  const [queue, setQueue] = useState<Track[]>(allTracks);
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  // ---- State ----
+  // The library starts EMPTY: songs come from this phone (MediaStore) or
+  // from files the user picks. Nothing is bundled or faked.
+  const [queue, setQueue] = useState<Track[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [favorites, setFavorites] = useState(new Set(['t1', 't3', 't8']));
+  // Favourites, mood tags, settings and recents are restored on launch, so a
+  // restart does not silently wipe what the user already marked.
+  const [favorites, setFavorites] = useState<Set<string>>(
+    () => new Set(loadStored(FAVORITES_KEY, [] as string[], isStringArray)),
+  );
   const [repeat, setRepeat] = useState<RepeatMode>('off');
   const [shuffle, setShuffle] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [moodTags, setMoodTags] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(allTracks.map((track) => [track.id, track.moods])),
+    loadStored(MOODS_KEY, {} as Record<string, string[]>, isStringListMap),
   );
-  const [settings, setSettings] = useState<Settings>({
-    gapless: true,
-    crossfade: false,
-    resume: true,
-    shortClips: false,
-    codeLyrics: false,
-  });
-  const [isLoading, setIsLoading] = useState(false);
+  const [settings, setSettings] = useState<Settings>(() =>
+    loadStored(SETTINGS_KEY, { codeLyrics: false }, isSettings),
+  );
   const [audioError, setAudioError] = useState<string | null>(null);
   const [hasPlayed, setHasPlayed] = useState(false);
-  const [recentlyPlayed, setRecentlyPlayed] = useState<string[]>([]);
+  const [recentlyPlayed, setRecentlyPlayed] = useState<string[]>(() =>
+    loadStored(RECENT_KEY, [] as string[], isStringArray),
+  );
   const [audioReload, setAudioReload] = useState(0);
 
-  const currentTrack = queue[currentIndex] ?? allTracks[0];
+  const currentTrack = queue[currentIndex] ?? EMPTY_TRACK;
   const activeTrackId = currentTrack.id;
 
   // ---- Refs for stable async access ----
   const howlRef = useRef<Howl | null>(null);
-  const loopDurationRef = useRef(0);
-  const loopCountRef = useRef(0);
-  const lastSeekRef = useRef(0);
   const isPlayingRef = useRef(false);
   const repeatRef = useRef<RepeatMode>('off');
   const shuffleRef = useRef(false);
   const currentIndexRef = useRef(0);
-  const currentTrackIdRef = useRef(allTracks[0].id);
-  const queueRef = useRef<Track[]>(allTracks);
-  const catalogRef = useRef<Track[]>(allTracks);
+  const currentTrackIdRef = useRef('');
+  const queueRef = useRef<Track[]>([]);
   const pendingTrackRef = useRef<string | null>(null);
   const endHandledRef = useRef(false);
   const localUrlsRef = useRef(new Map<string, string>());
+  // Fingerprint (name + size + last-modified) of every picked file, keyed by
+  // track id, so picking the same file twice does not add it twice. The
+  // browser File API exposes no path, so this is the best identity available.
+  const localFileFingerprintsRef = useRef(new Map<string, string>());
+  const lastLoadedTrackIdRef = useRef<string | null>(null);
 
   // Keep refs in sync with state on every render
   isPlayingRef.current = isPlaying;
@@ -141,27 +170,40 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   currentIndexRef.current = currentIndex;
   currentTrackIdRef.current = currentTrack.id;
   queueRef.current = queue;
-  catalogRef.current = catalog;
 
-  // ---- Kick off preloading on mount (synth tracks only; real files stream) ----
+  // ---- Free object URLs created for picked files on unmount ----
   useEffect(() => {
     const localUrls = localUrlsRef.current;
-    preloadAll(allTracks.filter((t) => !t.audioUrl));
     return () => {
       for (const url of localUrls.values()) URL.revokeObjectURL(url);
       localUrls.clear();
-      releaseAll();
     };
   }, []);
 
+  // ---- Persist user choices across restarts ----
+  useEffect(() => {
+    saveStored(FAVORITES_KEY, [...favorites]);
+  }, [favorites]);
+
+  useEffect(() => {
+    saveStored(MOODS_KEY, moodTags);
+  }, [moodTags]);
+
+  useEffect(() => {
+    saveStored(SETTINGS_KEY, settings);
+  }, [settings]);
+
+  useEffect(() => {
+    saveStored(RECENT_KEY, recentlyPlayed);
+  }, [recentlyPlayed]);
+
   // ---- Native only: merge songs found on this phone (MediaStore) ----
   // Runs once on mount in the Android app, and again whenever the user
-  // taps "Scan phone songs" in Library (e.g. after granting permission).
+  // taps Scan in Library (e.g. after granting permission).
   // On web, or if music permission is denied, nothing changes.
   const mergeDeviceTracks = useCallback((deviceTracks: DeviceTrack[]): number => {
     if (deviceTracks.length === 0) return 0;
     const today = new Date().toISOString().slice(0, 10);
-    const thisYear = new Date().getFullYear();
     const existing = new Set(queueRef.current.map((t) => t.id));
     const fresh: Track[] = deviceTracks
       .map((device) => ({
@@ -170,7 +212,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         artist: device.artist,
         album: device.album,
         duration: Math.max(1, Math.round(device.durationMs / 1000)),
-        year: device.year && device.year > 0 ? device.year : thisYear,
+        year: device.year && device.year > 0 ? device.year : 0,
         dateAdded: today,
         moods: [],
         audioUrl: device.url,
@@ -179,18 +221,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       .filter((t) => !existing.has(t.id));
     if (fresh.length === 0) return 0;
     const oldQueue = queueRef.current;
-    const oldCatalog = catalogRef.current;
-    const oldIndex = currentIndexRef.current;
-    queueRef.current = [...fresh, ...oldQueue];
-    catalogRef.current = [...fresh, ...oldCatalog];
-    currentIndexRef.current = oldIndex + fresh.length;
-    setQueue([...fresh, ...oldQueue]);
-    setCatalog([...fresh, ...oldCatalog]);
-    setMoodTags((items) => ({
-      ...items,
-      ...Object.fromEntries(fresh.map((t) => [t.id, t.moods])),
-    }));
-    setCurrentIndex(oldIndex + fresh.length);
+    // With an empty library the first song should simply become current.
+    const nextIndex = oldQueue.length === 0 ? 0 : currentIndexRef.current + fresh.length;
+    const nextQueue = [...fresh, ...oldQueue];
+    queueRef.current = nextQueue;
+    currentIndexRef.current = nextIndex;
+    setQueue(nextQueue);
+    setCurrentIndex(nextIndex);
     return fresh.length;
   }, []);
 
@@ -198,6 +235,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!isNative) return { status: 'unsupported' };
     const result = await scanDeviceMusicDetailed();
     if (result.status === 'denied') return { status: 'denied' };
+    if (result.status === 'error') return { status: 'error', message: result.message };
     if (result.status !== 'ok') return { status: 'unsupported' };
     mergeDeviceTracks(result.tracks);
     return { status: 'ok', found: result.tracks.length };
@@ -213,6 +251,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [lyricsSynced, setLyricsSynced] = useState(false);
   const [lyricsSource, setLyricsSource] = useState<'embedded' | 'lrclib' | 'plain' | 'file' | null>(null);
   const [lyricsReload, setLyricsReload] = useState(0);
+  // Set by retryLyrics so the next lookup skips the cached answer.
+  const forceLyricsRef = useRef(false);
 
   const applyLyrics = useCallback(
     (
@@ -235,9 +275,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    if (!activeTrackId) {
+      setLyrics(null);
+      setLyricsSynced(false);
+      setLyricsSource(null);
+      setLyricsStatus('idle');
+      return;
+    }
     const track = queueRef.current.find((item) => item.id === activeTrackId);
     if (!track) return;
+    // Consume the force flag here, at the top of every lookup, so retrying
+    // on a track with an override/embedded lyrics cannot leak the flag to
+    // the next track, which would then wrongly skip the lyrics cache.
+    const force = forceLyricsRef.current;
+    forceLyricsRef.current = false;
     setLyricsStatus('loading');
+    // Drop the previous song's words straight away: a slow lookup must never
+    // leave one track's lyrics on screen under another track's title.
+    setLyrics(null);
+    setLyricsSynced(false);
+    setLyricsSource(null);
     const override = getOverride(track.id);
     if (override) {
       applyLyrics(override.lines, { synced: override.synced, source: 'file' });
@@ -252,7 +309,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     let cancelled = false;
     const controller = new AbortController();
-    fetchLyricsForTrack(track, controller.signal)
+    fetchLyricsForTrack(track, controller.signal, force)
       .then((result) => {
         if (cancelled) return;
         if (!result) {
@@ -275,9 +332,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       controller.abort();
     };
   }, [activeTrackId, lyricsReload, applyLyrics]);
-
-  // Track the last-loaded track ID to avoid unnecessary reloads
-  const lastLoadedTrackIdRef = useRef<string | null>(null);
 
   // ---- Mobile audio unlock (autoplay policy best-effort) ----
   // Phone browsers reject programmatic play() until the page has audible
@@ -312,19 +366,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (!cancelled()) setAudioError(null);
     });
   }, []);
+
   // ---- Destroy current Howl helper ----
   const destroyHowl = useCallback(() => {
     if (howlRef.current) {
       howlRef.current.unload();
       howlRef.current = null;
     }
-    loopDurationRef.current = 0;
-    loopCountRef.current = 0;
-    lastSeekRef.current = 0;
     pendingTrackRef.current = null;
   }, []);
 
   const recordRecent = useCallback((id: string) => {
+    if (!id) return;
     setRecentlyPlayed((previous) => [id, ...previous.filter((item) => item !== id)].slice(0, 10));
   }, []);
 
@@ -345,8 +398,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
       if (isSameTrack) {
         if (options.restartSame) {
-          loopCountRef.current = 0;
-          lastSeekRef.current = 0;
           howlRef.current?.seek(0);
           setProgress(0);
         }
@@ -377,11 +428,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const handleTrackEnd = useCallback((expectedTrackId?: string) => {
     const items = queueRef.current;
     const index = currentIndexRef.current;
+    if (items.length === 0) return;
     if (expectedTrackId && items[index]?.id !== expectedTrackId) return;
     if (endHandledRef.current) return;
     endHandledRef.current = true;
-    loopCountRef.current = 0;
-    lastSeekRef.current = 0;
     const shouldPlay = isPlayingRef.current;
 
     if (repeatRef.current === 'one') {
@@ -413,143 +463,61 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const track = queueRef.current.find((item) => item.id === activeTrackId);
-    if (!track) return;
+    if (!track || !track.audioUrl) return;
     if (howlRef.current && lastLoadedTrackIdRef.current === track.id) return;
 
-    setIsLoading(true);
     destroyHowl();
     pendingTrackRef.current = track.id;
     lastLoadedTrackIdRef.current = track.id;
 
-    // Real audio file (MP3 in public/music or imported via file picker):
-    // stream full-length with html5 audio, no synth loop wrapping.
-    if (track.audioUrl) {
-      const howl = new Howl({
-        src: [track.audioUrl],
-        ...(track.audioFormat ? { format: [track.audioFormat] } : {}),
-        loop: false,
-        volume: 0.9,
-        html5: true,
-        onload: () => {
-          if (cancelled) return;
-          const dur = howl.duration();
-          if (dur && Number.isFinite(dur)) {
-            loopDurationRef.current = dur;
-            // Fix up placeholder durations (e.g. freshly imported files)
-            if (Math.abs(dur - track.duration) > 1) {
-              setQueue((items) =>
-                items.map((t) => (t.id === track.id ? { ...t, duration: Math.round(dur) } : t)),
-              );
-            }
-          }
-          setIsLoading(false);
-        },
-        onloaderror: () => {
-          if (cancelled) return;
-          setIsLoading(false);
-          setAudioError('load-retry');
-        },
-        onend: () => {
-          if (!cancelled) handleTrackEnd(track.id);
-        },
-      });
-
-      howlRef.current = howl;
-      attachPlayRecovery(howl, () => cancelled);
-      // Kick off playback immediately so the browser considers it user-initiated
-      if (isPlayingRef.current) {
-        howl.play();
-      }
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const load = async () => {
-      try {
-        const url = await getAudioUrl(track);
-        if (cancelled || pendingTrackRef.current !== track.id) return;
-
-        const howl = new Howl({
-          src: [url],
-          format: ['wav'],
-          loop: true,
-          volume: 0.5,
-          html5: false,
-          onload: () => {
-            if (cancelled) return;
-            loopDurationRef.current = howl.duration();
-            setIsLoading(false);
-          },
-          onloaderror: () => {
-            if (cancelled) return;
-            setIsLoading(false);
-            setAudioError('load-retry');
-          },
-        });
-
-        howlRef.current = howl;
-        attachPlayRecovery(howl, () => cancelled || pendingTrackRef.current !== track.id);
-        // Kick off playback immediately so the browser considers it user-initiated
-        if (isPlayingRef.current) {
-          howl.play();
-        }
-      } catch {
+    const howl = new Howl({
+      src: [track.audioUrl],
+      ...(track.audioFormat ? { format: [track.audioFormat] } : {}),
+      loop: false,
+      volume: 0.9,
+      html5: true,
+      onload: () => {
         if (cancelled) return;
-        setIsLoading(false);
+        const dur = howl.duration();
+        // Fix up placeholder durations (e.g. freshly imported files)
+        if (dur && Number.isFinite(dur) && Math.abs(dur - track.duration) > 1) {
+          setQueue((items) =>
+            items.map((t) => (t.id === track.id ? { ...t, duration: Math.round(dur) } : t)),
+          );
+        }
+      },
+      onloaderror: () => {
+        if (cancelled) return;
         setAudioError('load-retry');
-      }
-    };
+      },
+      onend: () => {
+        if (!cancelled) handleTrackEnd(track.id);
+      },
+    });
 
-    load();
+    howlRef.current = howl;
+    attachPlayRecovery(howl, () => cancelled);
+    // Kick off playback immediately so the browser considers it user-initiated
+    if (isPlayingRef.current) howl.play();
 
     return () => {
       cancelled = true;
     };
   }, [activeTrackId, audioReload, attachPlayRecovery, destroyHowl, handleTrackEnd]);
 
-  // ---- Progress tracking interval ----
+  // ---- Progress tracking (real files play full-length: raw seek position) ----
   useEffect(() => {
-    if (!isPlaying) return;
-
-    // Real files: progress is the raw seek position, end is the file end.
-    if (currentTrack.audioUrl) {
-      const interval = setInterval(() => {
-        const howl = howlRef.current;
-        if (!howl || !howl.playing()) return;
-        setProgress(howl.seek() as number);
-      }, 250);
-
-      return () => clearInterval(interval);
-    }
+    if (!isPlaying || !currentTrack.audioUrl) return;
 
     const interval = setInterval(() => {
       const howl = howlRef.current;
       if (!howl || !howl.playing()) return;
-
-      const loopDur = loopDurationRef.current;
-      if (loopDur <= 0) return;
-
-      const currentSeek = howl.seek() as number;
-
-      // Detect loop wrap-around (with a small tolerance)
-      if (currentSeek < lastSeekRef.current - 0.05) {
-        loopCountRef.current += 1;
-      }
-      lastSeekRef.current = currentSeek;
-
-      const elapsed = loopCountRef.current * loopDur + currentSeek;
-      const trackDur = currentTrack.duration;
-
-      if (elapsed >= trackDur - 0.3) {
-        handleTrackEnd(currentTrack.id);
-      } else {
-        setProgress(elapsed);
-      }
-    }, 100);
+      const position = howl.seek();
+      if (typeof position === 'number' && Number.isFinite(position)) setProgress(position);
+    }, 250);
 
     return () => clearInterval(interval);
-  }, [isPlaying, currentTrack, handleTrackEnd]);
+  }, [isPlaying, currentTrack.audioUrl, currentTrack.id]);
 
   // ---- Context value (memoised) ----
   const value = useMemo<PlayerContextValue>(
@@ -565,7 +533,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       queueOpen,
       moodTags,
       settings,
-      isLoading,
       audioError,
       hasPlayed,
       recentlyPlayed,
@@ -573,7 +540,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       lyricsStatus,
       lyricsSynced,
       lyricsSource,
-      retryLyrics: () => setLyricsReload((n) => n + 1),
+      retryLyrics: () => {
+        // A "no lyrics" answer is cached; ask the server again for real.
+        forceLyricsRef.current = true;
+        setLyricsReload((n) => n + 1);
+      },
 
       playTrack: (id: string) => {
         void tapHaptic();
@@ -583,6 +554,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
       togglePlay: () => {
         void tapHaptic();
+        if (!currentTrackIdRef.current) return;
         const howl = howlRef.current;
         if (isPlayingRef.current) {
           howl?.pause();
@@ -593,7 +565,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         resumeAudio();
         setAudioError(null);
         setHasPlayed(true);
-        recordRecent(activeTrackId);
+        recordRecent(currentTrackIdRef.current);
+        // Playback may have ended on this track before (queue finished), which
+        // leaves the end-guard set: clear it or the song plays and then hangs
+        // at its last second without advancing.
+        endHandledRef.current = false;
         isPlayingRef.current = true;
         setIsPlaying(true);
         if (howl) howl.play();
@@ -613,14 +589,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
       previous: () => {
         void tapHaptic();
+        if (!currentTrackIdRef.current) return;
         const howl = howlRef.current;
         if (progress > 4) {
           // Restart current track
-          if (howl) {
-            loopCountRef.current = 0;
-            lastSeekRef.current = 0;
-            howl.seek(0);
-          }
+          if (howl) howl.seek(0);
           setProgress(0);
         } else {
           activateTrack(currentIndexRef.current - 1, { restartSame: true });
@@ -629,33 +602,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
       seek: (value: number) => {
         const howl = howlRef.current;
-        if (!howl) return;
-
         const active = queueRef.current[currentIndexRef.current];
-        const clamped = Math.max(0, Math.min(value, currentTrack.duration));
-
-        // Real files play full-length: seek directly.
-        if (active?.audioUrl) {
-          howl.seek(clamped);
-          setProgress(clamped);
-          return;
-        }
-
-        const loopDur = loopDurationRef.current;
-        if (loopDur <= 0) return;
-
-        const loopPos = clamped % loopDur;
-        loopCountRef.current = Math.floor(clamped / loopDur);
-        lastSeekRef.current = loopPos;
-        howl.seek(loopPos);
+        if (!howl || !active) return;
+        const max = active.duration > 0 ? active.duration : value;
+        const clamped = Math.max(0, Math.min(value, max));
+        howl.seek(clamped);
         setProgress(clamped);
       },
 
       toggleFavorite: (id: string) => {
+        if (!id) return;
         void tapHaptic();
         setFavorites((items) => {
           const next = new Set(items);
-          next.has(id) ? next.delete(id) : next.add(id);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
           return next;
         });
       },
@@ -682,6 +643,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const removedIndex = items.findIndex((track) => track.id === id);
         if (removedIndex < 0) return;
         const nextItems = items.filter((track) => track.id !== id);
+        localFileFingerprintsRef.current.delete(id);
+        // Free the blob URL for a picked file — tracks removed from the
+        // queue no longer need it, and leaking one per removed file grows
+        // memory for the whole app lifetime (urls were only freed on unmount).
+        const removedUrl = localUrlsRef.current.get(id);
+        if (removedUrl) {
+          URL.revokeObjectURL(removedUrl);
+          localUrlsRef.current.delete(id);
+        }
         const index = currentIndexRef.current;
         const removingCurrent = removedIndex === index;
         const nextIndex = removingCurrent
@@ -717,6 +687,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       retryAudio: () => {
         resumeAudio();
         setAudioError(null);
+        if (!currentTrackIdRef.current) return;
+        endHandledRef.current = false;
         isPlayingRef.current = true;
         setIsPlaying(true);
         destroyHowl();
@@ -726,12 +698,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       rescanDeviceMusic,
 
       addLocalTracks: (files: FileList | File[]) => {
-        const list = Array.from(files).filter(
-          (f) =>
+        const fingerprint = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
+        const alreadyImported = new Set(localFileFingerprintsRef.current.values());
+        const seenInBatch = new Set<string>();
+        const list = Array.from(files).filter((f) => {
+          const fp = fingerprint(f);
+          if (alreadyImported.has(fp) || seenInBatch.has(fp)) return false;
+          seenInBatch.add(fp);
+          return (
             f.type.startsWith('audio/') ||
-            /\.(mp3|wav|ogg|oga|m4a|aac|flac)$/i.test(f.name),
-        );
-        if (list.length === 0) return;
+            /\.(mp3|wav|ogg|oga|m4a|aac|flac)$/i.test(f.name)
+          );
+        });
+        if (list.length === 0) return; 
         const stamp = Date.now();
         const today = new Date().toISOString().slice(0, 10);
         const fresh: Track[] = list.map((file, i) => {
@@ -741,13 +720,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           const extension = file.name.split('.').pop()?.toLowerCase();
           const id = `local-${stamp}-${i}`;
           localUrlsRef.current.set(id, url);
+          localFileFingerprintsRef.current.set(id, fingerprint(file));
           return {
             id,
             title: sep >= 0 ? base.slice(sep + 3).trim() || base : base,
-            artist: sep >= 0 ? base.slice(0, sep).trim() || 'Local Files' : 'Local Files',
-            album: 'Local Files',
-            duration: 180,
-            year: new Date().getFullYear(),
+            artist: sep >= 0 ? base.slice(0, sep).trim() || 'Unknown artist' : 'Unknown artist',
+            album: 'Local files',
+            duration: 0,
+            year: 0,
             dateAdded: today,
             moods: [],
             audioUrl: url,
@@ -768,16 +748,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             }
           };
         }
-        setMoodTags((items) => ({
-          ...items,
-          ...Object.fromEntries(fresh.map((t) => [t.id, t.moods])),
-        }));
-        setQueue((items) => [...fresh, ...items]);
-        setCurrentIndex((index) => {
-          const nextIndex = index + fresh.length;
-          currentIndexRef.current = nextIndex;
-          return nextIndex;
-        });
+        const oldQueue = queueRef.current;
+        // With an empty library the first imported file becomes current.
+        const nextIndex = oldQueue.length === 0 ? 0 : currentIndexRef.current + fresh.length;
+        const nextQueue = [...fresh, ...oldQueue];
+        queueRef.current = nextQueue;
+        currentIndexRef.current = nextIndex;
+        setQueue(nextQueue);
+        setCurrentIndex(nextIndex);
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -793,7 +771,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       queueOpen,
       moodTags,
       settings,
-      isLoading,
       audioError,
       hasPlayed,
       recentlyPlayed,
@@ -804,9 +781,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return (
-    <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>
-  );
+  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }
 
 // ---------------------------------------------------------------------------

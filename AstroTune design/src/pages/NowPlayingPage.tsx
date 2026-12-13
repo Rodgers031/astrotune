@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftIcon,
   HeartIcon,
@@ -18,8 +18,9 @@ import { Artwork } from '../components/Artwork';
 import { GlassButton } from '../components/GlassButton';
 import { LyricsSheet } from '../components/LyricsSheet';
 import { Waveform } from '../components/Waveform';
-import { moods } from '../data/mockData';
+import { moods } from '../data/moods';
 import { usePlayer } from '../context/PlayerContext';
+import { albumName, artistName } from '../utils/album';
 export function NowPlayingPage() {
   const goBack = useBack('/');
   const reduced = useReducedMotion();
@@ -58,9 +59,29 @@ export function NowPlayingPage() {
         repeat: -1,
         ease: 'none',
       });
-      return () => anim.kill();
+      return () => {
+        anim.kill();
+      };
     }
   }, [isPlaying, reduced]);
+
+  // Nothing loaded yet (fresh install, library still empty): show a way out
+  // instead of a screen full of blank controls.
+  if (!currentTrack.id) {
+    return (
+      <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-lg font-semibold">Nothing playing</p>
+        <p className="max-w-xs text-[13px] leading-5 text-[#9A9AA0]">
+          Scan your library or add a song, then tap it to start listening.
+        </p>
+        <button
+          onClick={goBack}
+          className="min-h-11 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          Go back
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="relative mx-auto flex min-h-screen w-full max-w-xl flex-col overflow-x-hidden px-5 pb-7 pt-5 md:justify-center">
       <header className="flex items-center justify-between">
@@ -107,13 +128,13 @@ export function NowPlayingPage() {
             {currentTrack.title}
           </h1>
           <p className="mt-2.5 text-[14px] text-[#9A9AA0]">
-            {currentTrack.artist} · {currentTrack.album}
+            {artistName(currentTrack)} · {albumName(currentTrack)}
           </p>
         </div>
         <div className="mt-8">
           <Waveform
             value={progress}
-            max={currentTrack.duration}
+            max={Math.max(1, currentTrack.duration)}
             onChange={seek} />
 
         </div>

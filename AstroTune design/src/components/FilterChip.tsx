@@ -1,4 +1,3 @@
-import React from 'react';
 type FilterChipProps = {
   label: string;
   active?: boolean;

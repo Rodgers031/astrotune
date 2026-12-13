@@ -22,14 +22,6 @@ export type Album = {
   trackIds: string[];
 };
 
-export type Playlist = {
-  id: string;
-  title: string;
-  description: string;
-  art?: string;
-  trackIds: string[];
-};
-
 export type Mood = {
   id: string;
   name: string;

@@ -45,13 +45,13 @@ public class LocalMusicPlugin extends Plugin {
                 MediaStore.Audio.Media.MIME_TYPE,
                 MediaStore.Audio.Media.DATA
             };
-            Cursor cursor = getContext().getContentResolver().query(
+            try (Cursor cursor = getContext().getContentResolver().query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 projection,
                 MediaStore.Audio.Media.DURATION + " > 0",
                 null,
                 MediaStore.Audio.Media.TITLE + " ASC"
-            );
+            )) {
             if (cursor != null) {
                 int idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
                 int titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
@@ -83,7 +83,6 @@ public class LocalMusicPlugin extends Plugin {
                     track.put("url", "https://localhost/_capacitor_file_" + Uri.encode(data, "/"));
                     tracks.put(track);
                 }
-                cursor.close();
             }
             JSObject result = new JSObject();
             result.put("tracks", tracks);

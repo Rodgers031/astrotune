@@ -1,28 +1,27 @@
-import React from 'react';
 import {
   ArrowLeftIcon,
   HeartIcon,
-  MoreHorizontalIcon,
   PlayIcon,
+  Share2Icon,
   ShuffleIcon,
-  AudioLinesIcon
-} from 'lucide-react';
+  AudioLinesIcon } from
+'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { albums, tracks as mockTracks } from '../data/mockData';
 import { Artwork } from '../components/Artwork';
 import { GlassButton } from '../components/GlassButton';
 import { MiniPlayer } from '../components/MiniPlayer';
 import { usePlayer } from '../context/PlayerContext';
 import { useBack } from '../hooks/useBack';
+import { albumId, albumName, artistName, matchesAlbumId } from '../utils/album';
 import { formatTime } from '../utils/format';
 import type { Album, Track } from '../types/music';
 
-function paramsToAlbum(id: string, albumTracks: Track[]): Album {
+function paramsToAlbum(albumTracks: Track[]): Album {
   const firstTrack = albumTracks[0];
   return {
-    id,
-    title: firstTrack.album,
-    artist: firstTrack.artist,
+    id: albumId(albumName(firstTrack)),
+    title: albumName(firstTrack),
+    artist: artistName(firstTrack),
     art: firstTrack.art,
     year: firstTrack.year,
     trackIds: albumTracks.map((track) => track.id),
@@ -35,26 +34,47 @@ export function AlbumPage() {
   const { currentTrack, playTrack, toggleShuffle, shuffle, favorites, toggleFavorite, hasPlayed, tracks } =
     usePlayer();
   const goBack = useBack('/library');
-  // Derive from the live track list first so songs on this phone
-  // (matched by the same slug scheme as mockData) open correctly.
-  // Fall back to the mock album only when nothing live matches.
-  const liveTracks = tracks.filter(
-    (track) => track.album.toLowerCase().replace(/\s/g, '-') === id
-  );
-  const album =
-    liveTracks.length > 0
-      ? paramsToAlbum(id ?? '', liveTracks)
-      : (albums.find((item) => item.id === id) ?? albums[0]);
-  const albumTracks =
-    liveTracks.length > 0
-      ? liveTracks
-      : mockTracks.filter((track) => album.trackIds.includes(track.id));
-  const first = albumTracks[0];
 
-  const handlePlay = (id: string) => {
-    playTrack(id);
+  // Albums are just groups of the songs on this device.
+  const albumTracks = tracks.filter((track) => matchesAlbumId(albumName(track), id));
+  const album = albumTracks.length > 0 ? paramsToAlbum(albumTracks) : null;
+  const first = albumTracks[0];
+  const allFavorited = albumTracks.length > 0 && albumTracks.every((t) => favorites.has(t.id));
+
+  const handlePlay = (trackId: string) => {
+    playTrack(trackId);
     navigate('/now-playing');
   };
+
+  /** Heart the whole album: add every song, or clear them all if all are in. */
+  const toggleAlbumFavorite = () => {
+    for (const track of albumTracks) {
+      if (favorites.has(track.id) === allFavorited) toggleFavorite(track.id);
+    }
+  };
+
+  /** Shuffle means "play this album in random order", not just flip a switch. */
+  const shuffleAlbum = () => {
+    if (!shuffle) toggleShuffle();
+    const pick = albumTracks[Math.floor(Math.random() * albumTracks.length)];
+    if (pick) handlePlay(pick.id);
+  };
+
+  if (!album) {
+    return (
+      <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-lg font-semibold">Album not found</p>
+        <p className="max-w-xs text-[13px] leading-5 text-[#9A9AA0]">
+          It may have been removed from this device. Rescan your library to update it.
+        </p>
+        <button
+          onClick={goBack}
+          className="min-h-11 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          Back to library
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0E0E10] text-white">
@@ -62,28 +82,28 @@ export function AlbumPage() {
         <Artwork
           src={album.art}
           title={album.title}
-          className="absolute inset-0 h-full w-full rounded-none"
-        />
+          className="absolute inset-0 h-full w-full rounded-none" />
+
         <div className="photo-scrim absolute inset-0" />
         <div className="absolute inset-x-0 top-0 flex justify-between p-5">
           <GlassButton
             icon={ArrowLeftIcon}
             label="Go back"
-            onClick={goBack}
-          />
+            onClick={goBack} />
+
           <GlassButton
-            icon={MoreHorizontalIcon}
+            icon={Share2Icon}
             label="Share album"
             onClick={() => {
               const url = window.location.href;
-              if (navigator.share) navigator.share({ title: album.title, url });
-              else navigator.clipboard?.writeText(url);
-            }}
-          />
+              if (navigator.share) void navigator.share({ title: album.title, url });
+              else void navigator.clipboard?.writeText(url);
+            }} />
+
         </div>
         <div className="absolute inset-x-0 bottom-0 p-5 md:p-8">
           <p className="text-[11px] uppercase tracking-[.16em] text-white/70">
-            Album · {album.year}
+            Album{album.year > 0 ? ` · ${album.year}` : ''}
           </p>
           <h1 className="mt-2 text-[32px] font-bold tracking-[-.04em] md:text-5xl">
             {album.title}
@@ -93,8 +113,8 @@ export function AlbumPage() {
               src={album.art}
               title={album.artist}
               rounded="full"
-              className="h-9 w-9 grayscale"
-            />
+              className="h-9 w-9 grayscale" />
+
             <span className="text-[13px] font-semibold">{album.artist}</span>
             <span className="text-[12px] text-white/60">
               · {albumTracks.length} songs
@@ -107,28 +127,28 @@ export function AlbumPage() {
         {/* Primary action row */}
         <section className="flex items-center justify-end gap-4 px-5 pt-6 md:px-8">
           <button
-            onClick={() => first && toggleFavorite(first.id)}
+            onClick={toggleAlbumFavorite}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-colors hover:bg-[#303034] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-            aria-label="Favorite album"
-          >
+            aria-label={allFavorited ? 'Remove album from favorites' : 'Add album to favorites'}>
+
             <HeartIcon
               size={21}
-              fill={first && favorites.has(first.id) ? 'currentColor' : 'none'}
-              className={first && favorites.has(first.id) ? 'text-[#F4631E]' : 'text-white/70'}
-            />
+              fill={allFavorited ? 'currentColor' : 'none'}
+              className={allFavorited ? 'text-[#F4631E]' : 'text-white/70'} />
+
           </button>
           <button
-            onClick={toggleShuffle}
+            onClick={shuffleAlbum}
             className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-colors hover:bg-[#303034] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${shuffle ? 'text-[#F4631E]' : 'text-white/70'}`}
-            aria-label="Shuffle album"
-          >
+            aria-label="Shuffle album">
+
             <ShuffleIcon size={21} />
           </button>
           <button
             onClick={() => first && handlePlay(first.id)}
             className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-lg shadow-[#F4631E]/25 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            aria-label={`Play ${album.title}`}
-          >
+            aria-label={`Play ${album.title}`}>
+
             <PlayIcon size={25} fill="currentColor" />
           </button>
         </section>
@@ -143,50 +163,42 @@ export function AlbumPage() {
                 <button
                   onClick={() => handlePlay(track.id)}
                   className="flex w-8 items-center justify-center focus:outline-none"
-                  aria-label={`Play ${track.title}`}
-                >
-                  {isActive ? (
-                    <AudioLinesIcon
-                      aria-label="Currently playing"
-                      size={18}
-                      className="text-[#F4631E]"
-                    />
-                  ) : (
-                    <span className="text-[13px] text-[#9A9AA0]">
+                  aria-label={`Play ${track.title}`}>
+
+                  {isActive ?
+                  <AudioLinesIcon
+                    aria-label="Currently playing"
+                    size={18}
+                    className="text-[#F4631E]" /> :
+
+
+                  <span className="text-[13px] text-[#9A9AA0]">
                       {index + 1}
                     </span>
-                  )}
+                  }
                 </button>
 
                 {/* Title and artist · duration */}
                 <button
                   onClick={() => handlePlay(track.id)}
-                  className="min-w-0 flex-1 text-left focus:outline-none"
-                >
+                  className="min-w-0 flex-1 text-left focus:outline-none">
+
                   <span className={`block truncate text-[14px] font-medium leading-tight ${
-                    isActive ? 'text-[#F4631E]' : 'text-white'
-                  }`}>
+                  isActive ? 'text-[#F4631E]' : 'text-white'}`
+                  }>
                     {track.title}
                   </span>
                   <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
-                    {track.artist} · {formatTime(track.duration)}
+                    {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
                   </span>
                 </button>
+              </div>);
 
-                {/* Overflow menu */}
-                <button
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-[#9A9AA0] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-                  aria-label={`More options for ${track.title}`}
-                >
-                  <MoreHorizontalIcon size={18} />
-                </button>
-              </div>
-            );
           })}
         </section>
       </div>
 
       {hasPlayed && <MiniPlayer />}
-    </div>
-  );
+    </div>);
+
 }

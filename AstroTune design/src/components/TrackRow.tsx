@@ -1,11 +1,12 @@
-import React from 'react';
 import { PlayIcon, AudioLinesIcon, HeartIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Artwork } from './Artwork';
 import { usePlayer } from '../context/PlayerContext';
 import type { Track } from '../types/music';
+import { artistName } from '../utils/album';
 import { formatTime } from '../utils/format';
+
 type TrackRowProps = {
   track: Track;
   numbered?: number;
@@ -29,7 +30,7 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
           whileTap={reduced ? undefined : { scale: 0.98 }}
           onClick={() => handlePlay(track.id)}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-          aria-label={`Play ${track.title} by ${track.artist}`}>
+          aria-label={`Play ${track.title} by ${artistName(track)}`}>
 
           {numbered && !active &&
           <span className="w-6 text-center text-[13px] text-[#9A9AA0]">
@@ -64,7 +65,7 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
               }
             </span>
             <span className="mt-1 block truncate text-[12px] text-[#9A9AA0]">
-              {track.artist} · {formatTime(track.duration)}
+              {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
             </span>
           </span>
         </motion.button>

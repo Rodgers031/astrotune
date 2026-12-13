@@ -99,6 +99,73 @@ export function LyricsSheet({
     retryLyrics();
   };
 
+  // Attach/replace-row for a user .lrc file, shown in every lyrics state so
+  // wrong server lyrics can be replaced without waiting for a miss.
+  const lyricFileRow = (
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      <input
+        ref={lrcInputRef}
+        type="file"
+        accept=".lrc,.txt"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleFile(f);
+          e.target.value = '';
+        }}
+      />
+      <button
+        onClick={() => lrcInputRef.current?.click()}
+        className="min-h-11 rounded-full bg-[#1A1A1D] px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+      >
+        {hasOverride(track.id) ? 'Replace .lrc file' : 'Attach .lrc file'}
+      </button>
+      {hasOverride(track.id) && (
+        <button
+          onClick={handleRemoveFile}
+          className="min-h-11 px-2 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        >
+          Remove attached file
+        </button>
+      )}
+      {uploadError && (
+        <p role="alert" className="w-full text-[13px] leading-5 text-[#F4631E]">
+          {uploadError}
+        </p>
+      )}
+    </div>
+  );
+
+  const offsetControls = (
+    <div className="mb-2 flex items-center gap-2" aria-label="Lyric sync offset">
+      <span className="text-[12px] text-[#9A9AA0]">
+        Sync {offset !== 0 ? formatOffset(offset) : 'in sync'}
+      </span>
+      <button
+        onClick={() => nudge(-0.5)}
+        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        aria-label="Shift lyrics earlier by half a second"
+      >
+        −0.5s
+      </button>
+      <button
+        onClick={() => nudge(0.5)}
+        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        aria-label="Shift lyrics later by half a second"
+      >
+        +0.5s
+      </button>
+      {offset !== 0 && (
+        <button
+          onClick={resetOffset}
+          className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        >
+          Reset
+        </button>
+      )}
+    </div>
+  );
+
   const renderKaraokeLine = (line: LineWithWords, isActive: boolean) => {
     if (!line.words || line.words.length === 0) return line.text;
     return line.words.map((word, i) => {
@@ -211,38 +278,14 @@ export function LyricsSheet({
                   reduced={!!reduced}
                   onSeek={(s) => seek(s)}
                 />
+                {offsetControls}
+                {lyricFileRow}
               </div> :
             lyricsStatus === 'ready' && lyrics ?
           <div className="no-scrollbar flex-1 overflow-y-auto px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-8 [mask-image:linear-gradient(to_bottom,black_90%,transparent_100%)]">
                 {lyricsSynced ? (
                   <>
-                    <div className="mb-2 flex items-center gap-2" aria-label="Lyric sync offset">
-                      <span className="text-[12px] text-[#9A9AA0]">
-                        Sync {offset !== 0 ? formatOffset(offset) : 'in sync'}
-                      </span>
-                      <button
-                        onClick={() => nudge(-0.5)}
-                        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-                        aria-label="Shift lyrics earlier by half a second"
-                      >
-                        −0.5s
-                      </button>
-                      <button
-                        onClick={() => nudge(0.5)}
-                        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-                        aria-label="Shift lyrics later by half a second"
-                      >
-                        +0.5s
-                      </button>
-                      {offset !== 0 && (
-                        <button
-                          onClick={resetOffset}
-                          className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
+                    {offsetControls}
                     {lines.map((line, index) => (
                       <button
                         key={index}
@@ -264,6 +307,7 @@ export function LyricsSheet({
                           : 'Tap a line to jump there.'}
                       {isEstimated ? ' Word timing estimated.' : ''}
                     </p>
+                    {lyricFileRow}
                   </>
                 ) : (
                   <>
@@ -278,6 +322,7 @@ export function LyricsSheet({
                     <p className="mt-4 text-[12px] text-[#9A9AA0]">
                       Untimed lyrics — attach a matching .lrc file for Spotify-style sync.
                     </p>
+                    {lyricFileRow}
                   </>
                 )}
               </div> :
@@ -331,6 +376,13 @@ export function LyricsSheet({
                 className="mt-6 min-h-12 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Add lyrics file
                 </motion.button>
+                {/* A "no lyrics" answer is cached, so give the user a real
+                    way to ask the server again (new upload, fixed tags). */}
+                <button
+                  onClick={retryLyrics}
+                  className="mt-2 min-h-11 px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]">
+                  Search again
+                </button>
                 {hasOverride(track.id) && (
                   <button
                     onClick={handleRemoveFile}

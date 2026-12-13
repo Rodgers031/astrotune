@@ -93,14 +93,27 @@ export type ScanResult =
  */
 export async function scanDeviceMusicDetailed(): Promise<ScanResult> {
   if (!isNative) return { status: 'unsupported' };
+  // One permission request can REJECT on a given Android version (e.g.
+  // the storage alias is absent from the manifest on API 33+), even when
+  // the other alias was granted. Handle each request separately so a
+  // single rejection never aborts the whole scan.
+  const safeGranted = async (call: Promise<unknown>, alias: string): Promise<boolean> => {
+    try {
+      return granted(await call, alias);
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String((err as { message?: unknown })?.message ?? err);
+      console.warn(`[AstroTune] ${alias} permission check failed:`, m);
+      return false;
+    }
+  };
   try {
-    let hasAudio = granted(await LocalMusic.checkPermissions(), 'audio');
-    let hasStorage = granted(await LocalMusic.checkPermissions(), 'storage');
+    let hasAudio = await safeGranted(LocalMusic.checkPermissions(), 'audio');
+    let hasStorage = await safeGranted(LocalMusic.checkPermissions(), 'storage');
     if (!hasAudio) {
-      hasAudio = granted(await LocalMusic.requestPermissions({ permissions: ['audio'] }), 'audio');
+      hasAudio = await safeGranted(LocalMusic.requestPermissions({ permissions: ['audio'] }), 'audio');
     }
     if (!hasStorage) {
-      hasStorage = granted(await LocalMusic.requestPermissions({ permissions: ['storage'] }), 'storage');
+      hasStorage = await safeGranted(LocalMusic.requestPermissions({ permissions: ['storage'] }), 'storage');
     }
     if (!hasAudio && !hasStorage) {
       console.warn('[AstroTune] music permission denied — phone songs not scanned');
@@ -110,14 +123,8 @@ export async function scanDeviceMusicDetailed(): Promise<ScanResult> {
     console.log(`[AstroTune] phone scan found ${tracks?.length ?? 0} songs`);
     return { status: 'ok', tracks: tracks ?? [] };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof Error ? err.message : String((err as { message?: unknown })?.message ?? err);
     console.warn('[AstroTune] phone scan failed:', message);
     return { status: 'error', message };
   }
-}
-
-/** Back-compat wrapper: tracks only, [] on web / denied / error. */
-export async function scanDeviceMusic(): Promise<DeviceTrack[]> {
-  const result = await scanDeviceMusicDetailed();
-  return result.status === 'ok' ? result.tracks : [];
 }

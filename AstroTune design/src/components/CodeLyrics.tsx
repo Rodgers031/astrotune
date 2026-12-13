@@ -119,7 +119,7 @@ export function CodeLyrics({ track, lines, progress, offset, reduced, onSeek }: 
               <span className="w-11 shrink-0 select-none pr-4 text-right text-[12px] leading-[1.85] text-white/25">{i + 1}</span>
               <button
                 type="button"
-                onClick={() => onSeek(item.entry.seekTime + 0.01)}
+                onClick={() => onSeek(Math.max(0, item.entry.seekTime + offset + 0.01))}
                 aria-label={item.entry.kind === 'comment' ? undefined : `Seek to line ${i + 1}`}
                 className="min-h-6 flex-1 cursor-pointer select-text whitespace-pre-wrap break-words text-left text-[1.25rem] font-medium leading-[1.6] transition-opacity active:opacity-75 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#F4631E]"
               >

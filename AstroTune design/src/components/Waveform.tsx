@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { formatTime } from '../utils/format';
 type WaveformProps = {
@@ -24,12 +24,15 @@ export function Waveform({
   const [live, setLive] = useState<number | null>(null);
   const gesture = useRef<{ startX: number; startValue: number } | null>(null);
 
-  const shown = live ?? value;
-  const elapsed = Math.round(shown / max * bars.length);
+  // Guard duration 0 / NaN (audio metadata still loading): dividing by it
+  // would paint a NaN play position.
+  const safeMax = Number.isFinite(max) && max > 0 ? max : 0;
+  const shown = Math.min(live ?? value, safeMax);
+  const elapsed = safeMax > 0 ? Math.round(shown / safeMax * bars.length) : 0;
 
   const valueFromClientX = (clientX: number) => {
     const el = trackRef.current;
-    if (!el || max <= 0) return 0;
+    if (!el || safeMax <= 0) return 0;
     const rect = el.getBoundingClientRect();
     const g = gesture.current;
     if (g && rect.width > 0) {
@@ -54,17 +57,17 @@ export function Waveform({
         }}
         onPointerMove={(e) => {
           if (!gesture.current) return;
-          // Scrubbers are position controls: continuous 1:1 feedback, no
-          // momentum projection on release (unlike flick-dismiss sheets).
-          const v = valueFromClientX(e.clientX);
-          setLive(v);
-          onChange(v);
+          // Preview only. Seeking on every pointer move wrote the audio
+          // element's currentTime dozens of times a second and made the sound
+          // stutter, so the real seek happens once, on release.
+          setLive(valueFromClientX(e.clientX));
         }}
         onPointerUp={(e) => {
           if (!gesture.current) return;
-          onChange(valueFromClientX(e.clientX));
+          const v = valueFromClientX(e.clientX);
           gesture.current = null;
           setLive(null);
+          onChange(v);
         }}
         onPointerCancel={() => {
           gesture.current = null;
@@ -100,8 +103,8 @@ export function Waveform({
           className="pointer-events-none absolute inset-0 h-full w-full cursor-pointer opacity-0"
           type="range"
           min={0}
-          max={max}
-          value={Math.min(shown, max)}
+          max={Math.max(1, safeMax)}
+          value={Math.min(shown, Math.max(1, safeMax))}
           onChange={(event) => onChange(Number(event.target.value))}
           aria-label="Seek through track" />
 

@@ -8,7 +8,7 @@ import type { Track } from '../types/music';
 
 export type LyricWord = { time: number; text: string };
 export type LyricLine = { time: number; text: string; words?: LyricWord[]; estimated?: boolean };
-export type LyricSource = 'lrclib' | 'plain';
+export type LyricSource = 'lrclib' | 'plain' | 'file';
 
 export type LyricFetchResult = {
   lines: LyricLine[];
@@ -50,13 +50,44 @@ const cache = new Map<string, LyricFetchResult | null>(); // null = confirmed "n
 const STORAGE_KEY = 'astrotune:lyrics-cache:v1';
 const MAX_CACHE_ENTRIES = 200;
 
+function isLyricWord(value: unknown): value is LyricWord {
+  if (!value || typeof value !== 'object') return false;
+  const w = value as Record<string, unknown>;
+  return typeof w.time === 'number' && Number.isFinite(w.time) && typeof w.text === 'string';
+}
+
+function isLyricLine(value: unknown): value is LyricLine {
+  if (!value || typeof value !== 'object') return false;
+  const line = value as Record<string, unknown>;
+  if (typeof line.time !== 'number' || !Number.isFinite(line.time) || typeof line.text !== 'string')
+    return false;
+  if (line.words !== undefined && (!Array.isArray(line.words) || !line.words.every(isLyricWord)))
+    return false;
+  return line.estimated === undefined || typeof line.estimated === 'boolean';
+}
+
+function isLyricFetchResult(value: unknown): value is LyricFetchResult {
+  if (value === null) return true;
+  if (!value || typeof value !== 'object') return false;
+  const result = value as Record<string, unknown>;
+  return (
+    Array.isArray(result.lines) &&
+    result.lines.every(isLyricLine) &&
+    typeof result.synced === 'boolean' &&
+    (result.source === 'lrclib' || result.source === 'plain' || result.source === 'file')
+  );
+}
+
 function loadPersistedCache(): void {
   try {
     if (typeof localStorage === 'undefined') return;
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
-    const obj = JSON.parse(raw) as Record<string, LyricFetchResult | null>;
-    for (const [k, v] of Object.entries(obj)) cache.set(k, v);
+    const obj: unknown = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+    for (const [k, v] of Object.entries(obj)) {
+      if (isLyricFetchResult(v)) cache.set(k, v);
+    }
   } catch {
     /* corrupted storage — start fresh */
   }
@@ -106,7 +137,7 @@ export function saveOverride(trackId: string, rawLrc: string): LyricFetchResult 
   } catch {
     /* storage blocked — caller still gets parsed lines for this session */
   }
-  return { lines, synced: hasRealTiming(lines), source: 'lrclib' };
+  return { lines, synced: hasRealTiming(lines), source: 'file' };
 }
 
 export function getOverride(trackId: string): LyricFetchResult | null {
@@ -114,7 +145,7 @@ export function getOverride(trackId: string): LyricFetchResult | null {
   if (!raw) return null;
   const lines = parseLRC(raw);
   if (lines.length === 0) return null;
-  return { lines, synced: hasRealTiming(lines), source: 'lrclib' };
+  return { lines, synced: hasRealTiming(lines), source: 'file' };
 }
 
 export function clearOverride(trackId: string): void {
@@ -139,8 +170,13 @@ function loadOffsets(): Record<string, number> {
     if (typeof localStorage === 'undefined') return {};
     const raw = localStorage.getItem(OFFSET_KEY);
     if (!raw) return {};
-    const obj = JSON.parse(raw) as Record<string, number>;
-    return typeof obj === 'object' && obj !== null ? obj : {};
+    const obj: unknown = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    const offsets: Record<string, number> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'number' && Number.isFinite(v)) offsets[k] = v;
+    }
+    return offsets;
   } catch {
     return {};
   }
@@ -362,20 +398,37 @@ function artistVariants(artist: string): string[] {
   return out;
 }
 
+/**
+ * Android MediaStore (and some file tags) hand back placeholders instead of
+ * real values: "<unknown>", "Unknown artist", "[Unknown]". Sending those to
+ * LRCLib guarantees a miss, so treat them as "no tag at all".
+ */
+function isKnownTag(value?: string): boolean {
+  if (!value) return false;
+  const tag = value.trim().toLowerCase().replace(/^[<\[(]|[>\])]$/g, '');
+  if (!tag) return false;
+  return !/^(unknown|unknown artist|unknown album|unknown title|art[ií]sta desconocido|desconocido)$/.test(
+    tag,
+  );
+}
+
 /** Synthetic album tag from local imports never matches LRCLib — drop it. */
 function albumParam(album?: string): string | undefined {
-  if (!album || album.toLowerCase() === 'local files') return undefined;
+  if (!isKnownTag(album)) return undefined;
+  const tag = (album ?? '').trim().toLowerCase();
+  if (tag === 'local files') return undefined;
   return album;
 }
 
 async function tryGetCached(
-  artist: string,
+  artist: string | undefined,
   title: string,
   album?: string,
   duration?: number,
   signal?: AbortSignal
 ): Promise<LrcLibResult | null> {
-  const params = new URLSearchParams({ track_name: title, artist_name: artist });
+  const params = new URLSearchParams({ track_name: title });
+  if (artist) params.set('artist_name', artist);
   if (album) params.set('album_name', album);
   if (duration) params.set('duration', String(Math.round(duration)));
 
@@ -386,16 +439,14 @@ async function tryGetCached(
 }
 
 async function tryGet(
-  artist: string,
+  artist: string | undefined,
   title: string,
   album?: string,
   duration?: number,
   signal?: AbortSignal
 ): Promise<LrcLibResult | null> {
-  const params = new URLSearchParams({
-    track_name: title,
-    artist_name: artist,
-  });
+  const params = new URLSearchParams({ track_name: title });
+  if (artist) params.set('artist_name', artist);
   if (album) params.set('album_name', album);
   if (duration) params.set('duration', String(Math.round(duration)));
 
@@ -405,8 +456,19 @@ async function tryGet(
   return res.json();
 }
 
-async function trySearch(artist: string, title: string, signal?: AbortSignal): Promise<LrcLibResult[]> {
-  const params = new URLSearchParams({ track_name: title, artist_name: artist });
+async function trySearch(
+  artist: string | undefined,
+  title: string,
+  signal?: AbortSignal
+): Promise<LrcLibResult[]> {
+  // With no usable artist tag, fall back to LRCLib's free-text search.
+  const params = new URLSearchParams();
+  if (artist) {
+    params.set('track_name', title);
+    params.set('artist_name', artist);
+  } else {
+    params.set('q', title);
+  }
   const res = await throttledFetch(`${BASE_URL}/search?${params.toString()}`, signal);
   if (!res.ok) throw new LrclibHttpError('/search', res.status);
   const results: LrcLibResult[] = await res.json();
@@ -418,6 +480,42 @@ function scoreResult(r: LrcLibResult, duration?: number): number {
   let score = r.syncedLyrics ? 0 : 10_000;
   if (duration && r.duration) score += Math.abs(r.duration - duration);
   return score;
+}
+
+/** Compare titles leniently: case, punctuation and "(Remix)" noise ignored. */
+function normalizeTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[[(].*?[\])]/g, ' ')
+    .replace(/\s+(?:feat|ft|featuring)\.?\s+.*$/, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * A title-only search (song has no artist tag) can return anything —
+ * "Intro", "Home", "Alive" all exist on dozens of songs. Only keep results
+ * whose own title matches, so a phone song never shows another song's words.
+ */
+function titleMatchesAny(result: LrcLibResult, candidates: string[]): boolean {
+  const name = normalizeTitle(result.trackName ?? '');
+  if (!name) return true; // server didn't tell us — nothing to check against
+  return candidates.some((candidate) => {
+    const wanted = normalizeTitle(candidate);
+    if (!wanted) return false;
+    return name === wanted || name.includes(wanted) || wanted.includes(name);
+  });
+}
+
+/** Songs longer/shorter than the measured duration can't be the same recording. */
+const MAX_DURATION_DRIFT_SEC = 10;
+
+function durationClose(result: LrcLibResult, duration?: number): boolean {
+  return !(
+    duration &&
+    result.duration &&
+    Math.abs(result.duration - duration) > MAX_DURATION_DRIFT_SEC
+  );
 }
 
 function toFetchResult(result: LrcLibResult): LyricFetchResult | null {
@@ -450,16 +548,26 @@ export async function fetchLyrics(
   title: string,
   album?: string,
   duration?: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Ignore the cached answer (including a cached "no lyrics"). */
+  force = false
 ): Promise<LyricFetchResult | null> {
   const key = buildKey(artist, title, album, duration);
-  const cached = cache.get(key);
-  if (cached !== undefined) return cached;
+  if (!force) {
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+  }
   if (signal?.aborted) throw abortReason(signal);
 
   const albumName = albumParam(album);
   const titles = titleVariants(title);
-  const artists = artistVariants(artist);
+  // Songs scanned from the phone often have no artist tag at all ("Unknown
+  // artist"). Requiring artist_name made every one of those lookups 404, so
+  // search by title only in that case instead of giving up.
+  const artistKnown = isKnownTag(artist);
+  const artists: (string | undefined)[] = artistKnown
+    ? artistVariants(artist)
+    : [undefined];
 
   // True once any step hits a rate-limit/overload response. A miss while
   // degraded can't be trusted, so end in the error (retryable) state.
@@ -472,6 +580,12 @@ export async function fetchLyrics(
         degraded = true;
         return null; // fall through to the next lookup step
       }
+      // 400s happen for missing/invalid query params (a song with no album
+      // tag, a duration of 0). That is a miss for THIS step, not a reason to
+      // give up before the search fallback runs.
+      if (err instanceof LrclibHttpError && err.status >= 400 && err.status < 500) {
+        return null;
+      }
       throw err;
     }
   }
@@ -480,6 +594,13 @@ export async function fetchLyrics(
   for (const t of titles) {
     for (const a of artists) {
       const hit = await tolerate(() => tryGetCached(a, t, albumName, duration, signal));
+      if (!hit) continue;
+      // A title-only lookup (no artist tag sent) can hit a different song
+      // with the same title, and even an exact lookup can return a live/
+      // acoustic version. Reject wrong-title / wrong-length hits so the
+      // stricter steps below get their chance.
+      if (a === undefined && !titleMatchesAny(hit, titles)) continue;
+      if (!durationClose(hit, duration)) continue;
       if (hit?.syncedLyrics) {
         const out = toFetchResult(hit);
         if (out) {
@@ -497,13 +618,15 @@ export async function fetchLyrics(
     }
   }
 
-  // 2) Strict exact lookup for the original tags.
-  const exact = await tolerate(() => tryGet(artists[0], titles[0], albumName, duration, signal));
-  if (exact) {
-    const out = toFetchResult(exact);
-    if (out) {
-      setCached(key, out);
-      return out;
+  // 2) Strict exact lookup for the original tags (needs a real artist tag).
+  if (artistKnown) {
+    const exact = await tolerate(() => tryGet(artists[0], titles[0], albumName, duration, signal));
+    if (exact) {
+      const out = toFetchResult(exact);
+      if (out) {
+        setCached(key, out);
+        return out;
+      }
     }
   }
 
@@ -514,6 +637,12 @@ export async function fetchLyrics(
     for (const a of artists) {
       const results = (await tolerate(() => trySearch(a, t, signal))) ?? [];
       for (const r of results) {
+        // Title-only searches have no artist to disambiguate, so verify the
+        // result really is this song before trusting its lyrics.
+        if (!artistKnown && !titleMatchesAny(r, titles)) continue;
+        if (!durationClose(r, duration)) {
+          continue;
+        }
         const s = scoreResult(r, duration);
         if (s < bestScore) {
           bestScore = s;
@@ -540,6 +669,6 @@ export async function fetchLyrics(
 }
 
 /** Convenience wrapper that takes a Track directly. */
-export function fetchLyricsForTrack(track: Track, signal?: AbortSignal) {
-  return fetchLyrics(track.artist, track.title, track.album, track.duration, signal);
+export function fetchLyricsForTrack(track: Track, signal?: AbortSignal, force = false) {
+  return fetchLyrics(track.artist, track.title, track.album, track.duration, signal, force);
 }

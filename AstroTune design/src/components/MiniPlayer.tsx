@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   ListMusicIcon,
   PauseIcon,
@@ -8,12 +7,18 @@ import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Artwork } from './Artwork';
 import { usePlayer } from '../context/PlayerContext';
+import { artistName } from '../utils/album';
 export function MiniPlayer() {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const { currentTrack, isPlaying, togglePlay, setQueueOpen, progress } =
   usePlayer();
-  const percent = `${progress / currentTrack.duration * 100}%`;
+  // A track can report duration 0 while its metadata is still loading.
+  const ratio =
+    currentTrack.duration > 0
+      ? Math.max(0, Math.min(1, progress / currentTrack.duration))
+      : 0;
+  const percent = `${ratio * 100}%`;
   return (
     <div
       className={`glass-frost fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-1/2 z-30 flex h-[64px] w-[calc(100%-24px)] max-w-lg -translate-x-1/2 items-center gap-3 overflow-hidden rounded-[22px] px-2.5 shadow-xl md:bottom-[calc(88px+env(safe-area-inset-bottom))]`}>
@@ -36,7 +41,7 @@ export function MiniPlayer() {
             {currentTrack.title}
           </span>
           <span className="mt-0.5 block truncate text-[11px] text-[#9A9AA0]">
-            {currentTrack.artist}
+            {artistName(currentTrack)}
           </span>
         </span>
         {isPlaying &&

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { BottomNav } from './BottomNav';
 import { MiniPlayer } from './MiniPlayer';
@@ -11,7 +10,6 @@ export function AppShell() {
   const immersive =
   location.pathname === '/now-playing' ||
   location.pathname.startsWith('/album/') ||
-  location.pathname.startsWith('/playlist/') ||
   location.pathname.startsWith('/mood/');
   return (
     <div className="min-h-screen w-full bg-[#0E0E10] text-white">

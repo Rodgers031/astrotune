@@ -1,4 +1,3 @@
-import React from 'react';
 import { HomeIcon, LibraryIcon, CompassIcon, SettingsIcon, SparklesIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { tapHaptic } from '../lib/native';

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { initials } from '../utils/format';
 type ArtworkProps = {
   src?: string;
@@ -12,7 +12,11 @@ export function Artwork({
   className = '',
   rounded = 'md'
 }: ArtworkProps) {
-  const [failed, setFailed] = useState(false);
+  // Remember WHICH source failed, not just that something failed: these
+  // components are reused as the current song changes, and a sticky flag hid
+  // the artwork of every later track after one broken image.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = Boolean(src) && failedSrc === src;
   const radius = rounded === 'full' ? 'rounded-full' : 'rounded-xl';
   if (!src || failed)
   return (
@@ -28,7 +32,7 @@ export function Artwork({
     <img
       src={src}
       alt={`${title} artwork`}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className={`object-cover ${radius} ${className}`} />);
 
 

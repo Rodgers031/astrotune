@@ -1,9 +1,9 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
-import { GripVerticalIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { Trash2Icon, XIcon } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { Artwork } from './Artwork';
+import { artistName } from '../utils/album';
 export function QueueSheet() {
   const navigate = useNavigate();
   const {
@@ -111,15 +111,15 @@ export function QueueSheet() {
               </motion.button>
             </header>
             <div className="flex-1 overflow-y-auto px-3 pb-[calc(2rem+env(safe-area-inset-bottom))] [mask-image:linear-gradient(to_bottom,black_92%,transparent_100%)]">
+              {tracks.length === 0 &&
+              <p className="px-4 py-12 text-center text-[13px] leading-5 text-[#9A9AA0]">
+                  Your queue is empty. Scan your library to add songs.
+                </p>
+              }
               {tracks.map((track) =>
             <div
               key={track.id}
               className="flex items-center gap-2 rounded-2xl px-2 py-2">
-
-                  <GripVerticalIcon
-                size={18}
-                className="text-[#5A5A60]"
-                aria-label="Reorder handle" />
 
                   <motion.button
                 whileTap={reduced ? undefined : { scale: 0.98 }}
@@ -138,11 +138,13 @@ export function QueueSheet() {
                         {track.title}
                       </span>
                       <span className="block truncate text-xs text-[#9A9AA0]">
-                        {track.artist}
+                        {artistName(track)}
                       </span>
                     </span>
                   </motion.button>
-                  <motion.button
+                  {/* A one-song queue cannot be emptied — no dead button. */}
+                  {tracks.length > 1 &&
+                <motion.button
                 whileTap={reduced ? undefined : { scale: 0.93 }}
                 onClick={() => removeFromQueue(track.id)}
                 className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
@@ -150,6 +152,7 @@ export function QueueSheet() {
 
                     <Trash2Icon size={18} />
                   </motion.button>
+                }
                 </div>
             )}
             </div>
