@@ -79,12 +79,12 @@ public class LocalMusicPlugin extends Plugin {
                     long id = cursor.getLong(idCol);
                     Uri contentUri = ContentUris.withAppendedId(
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                    String album = clean(cursor.getString(albumCol), "Unknown album");
+                    String artist = clean(cursor.getString(artistCol), "Unknown artist");
                     JSObject track = new JSObject();
                     track.put("id", id);
                     track.put("title", clean(cursor.getString(titleCol), "Unknown title"));
                     track.put("artist", artist);
-                    String album = clean(cursor.getString(albumCol), "Unknown album");
-                    String artist = clean(cursor.getString(artistCol), "Unknown artist");
                     track.put("album", album);
                     track.put("durationMs", cursor.getLong(durationCol));
                     track.put("year", cursor.getInt(yearCol));
