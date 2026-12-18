@@ -1,12 +1,12 @@
 {
   "name": "AstroTune Music Player",
   "short_name": "AstroTune",
-  "description": "Dark + orange liquid-glass music player",
+  "description": "Dark + lime liquid-glass music player",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0E0E10",
-  "theme_color": "#0E0E10",
+  "background_color": "#0A0A0C",
+  "theme_color": "#0A0A0C",
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -16,8 +16,13 @@
     {
       "src": "./icons/icon-512.png",
       "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDownUpIcon, AudioLinesIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
+import { ArrowDownUpIcon, AudioLinesIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Artwork } from '../components/Artwork';
@@ -181,7 +181,7 @@ export function LibraryPage() {
         Songs on this phone are already in the list — or tap Scan to look again, or Add music to pick files.
       </p>
       {scanStatus && (
-        <p className="mt-2 text-[12px] font-medium text-[#F4631E]" role="status">{scanStatus}</p>
+        <p className="mt-2 text-[12px] font-medium text-[#D6F24B]" role="status">{scanStatus}</p>
       )}
 
       <div className="mt-6 flex gap-2">
@@ -202,7 +202,7 @@ export function LibraryPage() {
             <motion.button
               whileTap={reduced ? undefined : { scale: 0.95 }}
               onClick={cycleSort}
-              className="flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-semibold text-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+              className="flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-semibold text-[#D6F24B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
               aria-label={`Sort by ${sort}. Tap to change`}
             >
               <motion.span
@@ -221,45 +221,44 @@ export function LibraryPage() {
             initial={reduced ? false : "hidden"}
             animate={reduced ? false : "visible"}
           >
-            {sorted.map((track, index) => {
+            {sorted.map((track) => {
               const isActive = currentTrack.id === track.id;
               return (
                 <motion.div key={track.id} variants={itemVariants}>
-                  <div className="group flex min-h-[52px] items-center gap-3">
-                    {/* Track number or waveform icon for now-playing */}
+                  <div className="group flex min-h-[68px] items-center gap-3">
+                    {/* Thumbnail + title and artist */}
                     <button
                       onClick={() => handlePlay(track.id)}
-                      className="flex w-8 items-center justify-center focus:outline-none"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
+                      aria-label={`Play ${track.title}`}
+                    >
+                      <Artwork
+                        src={track.art}
+                        title={track.title}
+                        className="h-12 w-12 shrink-0 rounded-xl"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[15px] font-semibold leading-tight ${
+                          isActive ? 'text-[#D6F24B]' : 'text-white'
+                        }`}>
+                          {track.title}
+                        </span>
+                        <span className="mt-1 block truncate text-[12px] text-[#9A9AA0]">
+                          {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => handlePlay(track.id)}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1E1E21] text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                       aria-label={`Play ${track.title}`}
                     >
                       {isActive ? (
-                        <AudioLinesIcon
-                          aria-label="Currently playing"
-                          size={18}
-                          className="text-[#F4631E]"
-                        />
+                        <AudioLinesIcon aria-label="Currently playing" size={16} className="text-[#D6F24B]" />
                       ) : (
-                        <span className="text-[13px] text-[#9A9AA0]">
-                          {index + 1}
-                        </span>
+                        <PlayIcon size={15} fill="currentColor" />
                       )}
                     </button>
-
-                    {/* Title and artist · duration */}
-                    <button
-                      onClick={() => handlePlay(track.id)}
-                      className="min-w-0 flex-1 text-left focus:outline-none"
-                    >
-                      <span className={`block truncate text-[14px] font-medium leading-tight ${
-                        isActive ? 'text-[#F4631E]' : 'text-white'
-                      }`}>
-                        {track.title}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[12px] text-[#9A9AA0]">
-                        {artistName(track)}{track.duration > 0 ? ` · ${formatTime(track.duration)}` : ''}
-                      </span>
-                    </button>
-
                   </div>
                 </motion.div>
               );
@@ -281,7 +280,7 @@ export function LibraryPage() {
               variants={gridItemVariants}
               whileTap={reduced ? undefined : { scale: 0.97 }}
               onClick={() => navigate(`/album/${album.id}`)}
-              className="min-w-0 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+              className="min-w-0 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
             >
               <Artwork
                 src={album.art}
@@ -312,7 +311,7 @@ export function LibraryPage() {
               variants={gridItemVariants}
               whileTap={reduced ? undefined : { scale: 0.97 }}
               onClick={() => navigate(`/search?q=${encodeURIComponent(artistName(artist))}`)}
-              className="min-w-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+              className="min-w-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
             >
               <Artwork
                 src={artist.art}
@@ -351,7 +350,7 @@ export function LibraryPage() {
                           <AudioLinesIcon
                             aria-label="Currently playing"
                             size={18}
-                            className="text-[#F4631E]"
+                            className="text-[#D6F24B]"
                           />
                         ) : (
                           <span className="text-[13px] text-[#9A9AA0]">
@@ -364,7 +363,7 @@ export function LibraryPage() {
                         className="min-w-0 flex-1 text-left focus:outline-none"
                       >
                         <span className={`block truncate text-[14px] font-medium leading-tight ${
-                          isActive ? 'text-[#F4631E]' : 'text-white'
+                          isActive ? 'text-[#D6F24B]' : 'text-white'
                         }`}>
                           {track.title}
                         </span>

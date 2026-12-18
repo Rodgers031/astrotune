@@ -28,7 +28,7 @@ export function MiniPlayer() {
       <button
         type="button"
         onClick={() => navigate('/now-playing')}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left transition-transform duration-150 active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left transition-transform duration-150 active:scale-[.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         aria-label={`Open now playing, ${currentTrack.title}`}>
 
         <Artwork
@@ -49,7 +49,7 @@ export function MiniPlayer() {
           {[8, 14, 10, 16, 12].map((h, i) =>
             <span
               key={i}
-              className={`w-[2.5px] rounded-full bg-[#F4631E] origin-bottom${reduced ? '' : ' eq-bar'}`}
+              className={`w-[2.5px] rounded-full bg-[#D6F24B] origin-bottom${reduced ? '' : ' eq-bar'}`}
               style={{ height: h, animationDelay: `${i * 0.12}s` }}
             />
           )}
@@ -60,7 +60,7 @@ export function MiniPlayer() {
         type="button"
         whileTap={reduced ? undefined : { scale: 0.93 }}
         onClick={() => setQueueOpen(true)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         aria-label="Open queue">
 
         <ListMusicIcon size={20} />
@@ -69,7 +69,7 @@ export function MiniPlayer() {
         type="button"
         whileTap={reduced ? undefined : { scale: 0.93 }}
         onClick={togglePlay}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         aria-label={isPlaying ? 'Pause' : 'Play'}>
 
         {isPlaying ?
@@ -79,7 +79,7 @@ export function MiniPlayer() {
         }
       </motion.button>
       <span
-        className="absolute bottom-0 left-0 h-0.5 w-full bg-[#F4631E] origin-left"
+        className="absolute bottom-0 left-0 h-0.5 w-full bg-[#D6F24B] origin-left"
         style={{ transform: `scaleX(${ratio})` }} />
 
     </div>);

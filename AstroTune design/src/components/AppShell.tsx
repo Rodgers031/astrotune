@@ -20,7 +20,7 @@ export function AppShell() {
   location.pathname.startsWith('/album/') ||
   location.pathname.startsWith('/mood/');
   return (
-    <div className={`min-h-screen w-full bg-[#0E0E10] text-white${dayMode ? ' day-mode' : ''}`}>
+    <div className={`min-h-screen w-full bg-[#0A0A0C] text-white${dayMode ? ' day-mode' : ''}`}>
       <main
         className={
         immersive ?

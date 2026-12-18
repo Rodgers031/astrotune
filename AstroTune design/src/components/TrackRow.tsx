@@ -24,12 +24,12 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
     navigate('/now-playing');
   };
   return (
-    <div className={`glass-nav mb-2 flex min-h-[64px] items-center gap-3 rounded-2xl px-2 py-2 ${active ? 'border-l-2 border-[#F4631E]' : ''}`}>
+    <div className={`glass-nav mb-2 flex min-h-[64px] items-center gap-3 rounded-2xl px-2 py-2 ${active ? 'border-l-2 border-[#D6F24B]' : ''}`}>
         <motion.button
           type="button"
           whileTap={reduced ? undefined : { scale: 0.98 }}
           onClick={() => handlePlay(track.id)}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
           aria-label={`Play ${track.title} by ${artistName(track)}`}>
 
           {numbered && !active &&
@@ -41,7 +41,7 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
           <AudioLinesIcon
             aria-label="Currently playing"
             size={20}
-            className="w-6 text-[#F4631E]" />
+            className="w-6 text-[#D6F24B]" />
 
           }
           {showArt &&
@@ -53,14 +53,14 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
           }
           <span className="min-w-0 flex-1">
             <span
-              className={`flex items-center text-[15px] font-semibold ${active ? 'text-[#F4631E]' : 'text-white'}`}>
+              className={`flex items-center text-[15px] font-semibold ${active ? 'text-[#D6F24B]' : 'text-white'}`}>
 
               <span className="truncate">{track.title}</span>
               {active && showArt &&
               <AudioLinesIcon
                 aria-label={isPlaying ? 'Currently playing' : 'Current track'}
                 size={16}
-                className="ml-2 shrink-0 text-[#F4631E]" />
+                className="ml-2 shrink-0 text-[#D6F24B]" />
 
               }
             </span>
@@ -73,20 +73,20 @@ export function TrackRow({ track, numbered, showArt = true }: TrackRowProps) {
           type="button"
           whileTap={reduced ? undefined : { scale: 0.93 }}
           onClick={() => toggleFavorite(track.id)}
-          className="flex h-11 w-11 items-center justify-center rounded-full text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
           aria-label={`${favorites.has(track.id) ? 'Remove' : 'Add'} ${track.title} ${favorites.has(track.id) ? 'from' : 'to'} favorites`}>
 
           <HeartIcon
             size={18}
             fill={favorites.has(track.id) ? 'currentColor' : 'none'}
-            className={favorites.has(track.id) ? 'text-[#F4631E]' : ''} />
+            className={favorites.has(track.id) ? 'text-[#D6F24B]' : ''} />
 
         </motion.button>
         <motion.button
           type="button"
           whileTap={reduced ? undefined : { scale: 0.93 }}
           onClick={() => handlePlay(track.id)}
-          className="flex h-11 w-11 items-center justify-center rounded-full text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
           aria-label={`Play ${track.title}`}>
 
           <PlayIcon size={18} />

@@ -32,11 +32,11 @@ function Toggle({
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className="relative h-[31px] w-[51px] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1A1A1D]"
+      className="relative h-[31px] w-[51px] shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17171A]"
     >
       <span
         className="absolute inset-0 rounded-[16px] transition-[background-color] duration-200 ease-out"
-        style={{ backgroundColor: checked ? '#F4631E' : 'rgba(58,58,63,1)' }}
+        style={{ backgroundColor: checked ? '#D6F24B' : 'rgba(58,58,63,1)' }}
       />
       <span
         className="absolute rounded-[50%] shadow-lg transition-[left] duration-200 ease-out"
@@ -45,7 +45,7 @@ function Toggle({
           height: 27,
           top: 'calc(50% - 13.5px)',
           left: checked ? 'calc(50% - 13.5px + 10px)' : 'calc(50% - 13.5px - 10px)',
-          background: '#FFFFFF',
+          background: checked ? '#0A0A0C' : '#FFFFFF',
           boxShadow: '0px 3px 8px rgba(0,0,0,0.15), 0px 3px 1px rgba(0,0,0,0.06)',
         }}
       />
@@ -84,7 +84,7 @@ function Row({
       <button
         type="button"
         onClick={onClick}
-        className="flex min-h-[68px] w-full items-center gap-3 border-b border-white/[0.04] px-1 py-3 text-left last:border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="flex min-h-[68px] w-full items-center gap-3 border-b border-white/[0.04] px-1 py-3 text-left last:border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
       >
         {content}
       </button>
@@ -147,10 +147,10 @@ export function SettingsPage() {
 
       <div className="mt-7 grid gap-6 pb-[180px] md:grid-cols-2">
         <section>
-          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#F4631E]">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#D6F24B]">
             Library
           </h2>
-          <div className="rounded-[20px] bg-[#1A1A1D] px-3">
+          <div className="rounded-[20px] bg-[#17171A] px-3">
             <Row
               icon={RefreshCwIcon}
               title={scanning ? 'Scanning…' : 'Rescan library'}
@@ -166,10 +166,10 @@ export function SettingsPage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#F4631E]">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#D6F24B]">
             Lyrics
           </h2>
-          <div className="rounded-[20px] bg-[#1A1A1D] px-3">
+          <div className="rounded-[20px] bg-[#17171A] px-3">
             <Row
               icon={SubtitlesIcon}
               title="Code-style lyrics"
@@ -211,14 +211,14 @@ export function SettingsPage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#F4631E]">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#D6F24B]">
             Personalize
           </h2>
-          <div className="rounded-[20px] bg-[#1A1A1D] px-3">
+          <div className="rounded-[20px] bg-[#17171A] px-3">
             <Row
               icon={PaletteIcon}
               title="Appearance"
-              detail={settings.dayMode ? 'Day · Light neumorphic' : 'Dark · Astro Orange'}
+              detail={settings.dayMode ? 'Day · Light neumorphic' : 'Dark · Lime'}
               action={
                 <Toggle
                   checked={settings.dayMode}
@@ -231,10 +231,10 @@ export function SettingsPage() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#F4631E]">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[.14em] text-[#D6F24B]">
             About
           </h2>
-          <div className="rounded-[20px] bg-[#1A1A1D] px-3">
+          <div className="rounded-[20px] bg-[#17171A] px-3">
             <Row icon={InfoIcon} title="AstroTune" detail={`Build ${VERSION_CODE}`} />
           </div>
         </section>

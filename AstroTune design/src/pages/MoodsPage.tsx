@@ -33,7 +33,7 @@ export function MoodsPage() {
           return (
             <article
               key={mood.id}
-              className="relative min-h-[220px] overflow-hidden rounded-[20px] bg-[#1A1A1D]"
+              className="relative min-h-[220px] overflow-hidden rounded-[20px] bg-[#17171A]"
             >
               <Artwork
                 src={mood.art}
@@ -45,7 +45,7 @@ export function MoodsPage() {
               <div className="relative flex h-full min-h-[220px] flex-col justify-between p-4">
                 <button
                   onClick={() => navigate(`/mood/${mood.id}`)}
-                  className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                  className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                 >
                   <span className="text-2xl text-white" aria-hidden="true">
                     {mood.emoji}
@@ -62,7 +62,7 @@ export function MoodsPage() {
                   <button
                     onClick={() => matching[0] && handlePlay(matching[0].id)}
                     disabled={matching.length === 0}
-                    className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-[#D6F24B] text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
                     aria-label={`Play ${mood.name}`}
                   >
                     <PlayIcon size={19} fill="currentColor" />

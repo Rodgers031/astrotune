@@ -53,13 +53,13 @@ const LyricLine = memo(function LyricLine({
       ref={(el) => registerRef(index, el)}
       onClick={() => onSeekLine(index)}
       aria-label={`Seek to "${line.text}"`}
-      className={`block w-full py-3 text-left text-[22px] font-semibold leading-[1.45] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${isActive ? 'text-[#F4631E]' : 'text-white/40'}`}
+      className={`block w-full py-3 text-left text-[22px] font-semibold leading-[1.45] transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] ${isActive ? 'text-[#D6F24B]' : 'text-white/40'}`}
     >
       {showWords
         ? line.words!.map((word, i) => {
             const sung = word.time + offset <= progress;
             return (
-              <span key={`${word.time}-${i}`} className={sung ? 'text-[#F4631E]' : 'text-white/50'}>
+              <span key={`${word.time}-${i}`} className={sung ? 'text-[#D6F24B]' : 'text-white/50'}>
                 {word.text}
                 {i < line.words!.length - 1 ? ' ' : ''}
               </span>
@@ -186,20 +186,20 @@ export function LyricsSheet({
       />
       <button
         onClick={() => lrcInputRef.current?.click()}
-        className="min-h-11 rounded-full bg-[#1A1A1D] px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="min-h-11 rounded-full bg-[#17171A] px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
       >
         {hasOverride(track.id) ? 'Replace .lrc file' : 'Attach .lrc file'}
       </button>
       {hasOverride(track.id) && (
         <button
           onClick={handleRemoveFile}
-          className="min-h-11 px-2 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="min-h-11 px-2 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         >
           Remove attached file
         </button>
       )}
       {uploadError && (
-        <p role="alert" className="w-full text-[13px] leading-5 text-[#F4631E]">
+        <p role="alert" className="w-full text-[13px] leading-5 text-[#D6F24B]">
           {uploadError}
         </p>
       )}
@@ -213,14 +213,14 @@ export function LyricsSheet({
       </span>
       <button
         onClick={() => nudge(-0.5)}
-        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="min-h-11 min-w-11 rounded-full bg-[#17171A] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         aria-label="Shift lyrics earlier by half a second"
       >
         −0.5s
       </button>
       <button
         onClick={() => nudge(0.5)}
-        className="min-h-11 min-w-11 rounded-full bg-[#1A1A1D] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+        className="min-h-11 min-w-11 rounded-full bg-[#17171A] px-3 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         aria-label="Shift lyrics later by half a second"
       >
         +0.5s
@@ -228,7 +228,7 @@ export function LyricsSheet({
       {offset !== 0 && (
         <button
           onClick={resetOffset}
-          className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-[#F4631E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-[#D6F24B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         >
           Reset
         </button>
@@ -303,7 +303,7 @@ export function LyricsSheet({
             damping: 38,
           }}>
 
-            <header className="flex items-center justify-between px-5 py-5">
+            <header className="sheet-header flex items-center justify-between px-5 py-5">
               <div
                 onPointerDown={(e) => dragControls.start(e)}
                 className="absolute left-1/2 top-2 h-6 w-24 -translate-x-1/2 cursor-grab touch-none"
@@ -311,7 +311,7 @@ export function LyricsSheet({
                 <span className="mx-auto mt-1 block h-1 w-10 rounded-full bg-white/20" />
               </div>
               <div>
-                <p className="text-[12px] font-medium text-[#F4631E]">{track.title}</p>
+                <p className="text-[12px] font-medium text-[#D6F24B]">{track.title}</p>
                 <h2 id="lyrics-title" className="mt-1 text-xl font-bold">
                   Lyrics
                 </h2>
@@ -319,14 +319,14 @@ export function LyricsSheet({
               <motion.button
               whileTap={reduced ? undefined : { scale: 0.93 }}
               onClick={onClose}
-              className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+              className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
               aria-label="Close">
 
                 <XIcon size={20} />
               </motion.button>
             </header>
             {lyricsStatus === 'ready' && lyrics && lyricsSynced && settings.codeLyrics ?
-          <div className="flex flex-1 flex-col overflow-hidden px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-8">
+          <div className="sheet-code-body flex flex-1 flex-col overflow-hidden px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-8">
                 <CodeLyrics
                   track={track}
                   lines={lines}
@@ -385,7 +385,7 @@ export function LyricsSheet({
               </div> :
             lyricsStatus === 'loading' || lyricsStatus === 'idle' ?
           <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-                <Loader2Icon size={28} className="animate-spin text-[#F4631E]" aria-hidden="true" />
+                <Loader2Icon size={28} className="animate-spin text-[#D6F24B]" aria-hidden="true" />
                 <p className="mt-4 text-[13px] text-[#9A9AA0]">Loading lyrics…</p>
               </div> :
             lyricsStatus === 'error' ?
@@ -397,7 +397,7 @@ export function LyricsSheet({
                 <motion.button
                 whileTap={reduced ? undefined : { scale: 0.97 }}
                 onClick={retryLyrics}
-                className="mt-6 min-h-12 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                className="mt-6 min-h-12 rounded-full bg-[#D6F24B] px-6 text-[13px] font-semibold text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Try again
                 </motion.button>
               </div> :
@@ -412,7 +412,7 @@ export function LyricsSheet({
                   this track plays.
                 </p>
                 {uploadError && (
-                  <p role="alert" className="mt-3 max-w-xs text-[13px] leading-5 text-[#F4631E]">
+                  <p role="alert" className="mt-3 max-w-xs text-[13px] leading-5 text-[#D6F24B]">
                     {uploadError}
                   </p>
                 )}
@@ -430,20 +430,20 @@ export function LyricsSheet({
                 <motion.button
                 whileTap={reduced ? undefined : { scale: 0.97 }}
                 onClick={() => lrcInputRef.current?.click()}
-                className="mt-6 min-h-12 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                className="mt-6 min-h-12 rounded-full bg-[#D6F24B] px-6 text-[13px] font-semibold text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Add lyrics file
                 </motion.button>
                 {/* A "no lyrics" answer is cached, so give the user a real
                     way to ask the server again (new upload, fixed tags). */}
                 <button
                   onClick={retryLyrics}
-                  className="mt-2 min-h-11 px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]">
+                  className="mt-2 min-h-11 px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]">
                   Search again
                 </button>
                 {hasOverride(track.id) && (
                   <button
                     onClick={handleRemoveFile}
-                    className="mt-3 min-h-11 px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                    className="mt-3 min-h-11 px-4 text-[13px] font-semibold text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                   >
                     Remove attached file
                   </button>

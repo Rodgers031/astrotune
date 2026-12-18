@@ -53,7 +53,7 @@ export function SearchPage() {
       <header className="flex items-center gap-2">
         <button
           onClick={goBack}
-          className="glass-button-liquid flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="glass-button-liquid flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
           aria-label="Go back"
         >
           <ArrowLeftIcon size={20} />
@@ -87,7 +87,7 @@ export function SearchPage() {
           <p className="mt-2 text-[13px] leading-5 text-[#9A9AA0]">
             Search runs entirely on this device — no account, no cloud library.
           </p>
-          <div className="mt-6 rounded-[20px] bg-[#1A1A1D] p-5">
+          <div className="mt-6 rounded-[20px] bg-[#17171A] p-5">
             <p className="text-[15px] font-semibold">{tracks.length} songs in your library</p>
             <p className="mt-2 text-[13px] leading-5 text-[#9A9AA0]">
               Type a song, artist or album name to filter it instantly.
@@ -109,9 +109,10 @@ export function SearchPage() {
               {filteredTracks.slice(0, 12).map((track, index) => {
                 const isActive = currentTrack.id === track.id;
                 return (
-                  <div key={track.id} className="group flex min-h-[52px] items-center gap-3">
+                  <div key={track.id} className="group flex min-h-[52px] touch-manipulation select-none items-center gap-3">
                     <button
                       onClick={() => handlePlay(track.id)}
+                      onMouseDown={(e) => e.preventDefault()}
                       className="flex w-8 items-center justify-center focus:outline-none"
                       aria-label={`Play ${track.title}`}
                     >
@@ -119,7 +120,7 @@ export function SearchPage() {
                         <AudioLinesIcon
                           aria-label="Currently playing"
                           size={18}
-                          className="text-[#F4631E]"
+                          className="text-[#D6F24B]"
                         />
                       ) : (
                         <span className="text-[13px] text-[#9A9AA0]">
@@ -129,10 +130,11 @@ export function SearchPage() {
                     </button>
                     <button
                       onClick={() => handlePlay(track.id)}
+                      onMouseDown={(e) => e.preventDefault()}
                       className="min-w-0 flex-1 text-left focus:outline-none"
                     >
                       <span
-                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#F4631E]' : 'text-white'}`}
+                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#D6F24B]' : 'text-white'}`}
                       >
                         {track.title}
                       </span>
@@ -154,7 +156,7 @@ export function SearchPage() {
                   <button
                     key={album.id}
                     onClick={() => navigate(`/album/${album.id}`)}
-                    className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                    className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                   >
                     <Artwork src={album.art} title={album.title} className="aspect-square w-full" />
                     <p className="mt-2 truncate text-sm font-semibold">{album.title}</p>
@@ -175,7 +177,7 @@ export function SearchPage() {
                     <button
                       key={artist}
                       onClick={() => setQuery(artist)}
-                      className="flex items-center gap-3 rounded-full bg-[#1A1A1D] p-2 pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                      className="flex items-center gap-3 rounded-full bg-[#17171A] p-2 pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                     >
                       <Artwork
                         src={track?.art}

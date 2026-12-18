@@ -264,6 +264,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         moods: [],
         audioUrl: device.url,
         audioFormat: audioFormatFromMime(device.mime),
+        art: device.art,
       }))
       .filter((t) => !existing.has(t.id));
     if (fresh.length === 0) return 0;

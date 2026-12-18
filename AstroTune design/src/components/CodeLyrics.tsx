@@ -105,32 +105,37 @@ export function CodeLyrics({ track, lines, progress, offset, reduced, onSeek }: 
   }, [rendered]);
 
   const caret = (
-    <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[8px] translate-y-[2px] bg-[#F4631E]" />
+    <span aria-hidden="true" className="ml-px inline-block h-[1em] w-[6px] translate-y-[2px] bg-[#D6F24B]" />
   );
   const caretIndex = reduced ? -1 : rendered.length - 1;
 
   return (
-    <div className="flex flex-1 flex-col min-h-0 font-mono text-[13px]" aria-live="off">
-      <div className="mb-1">
-        <span className="inline-block border-t-2 border-[#F4631E] px-3 py-1 text-[11px] text-white/85">
+    <div className="code-lyrics flex min-h-0 flex-1 flex-col font-mono text-[12px]" aria-live="off">
+      <div className="mb-0.5 flex items-end justify-between gap-2">
+        <span className="inline-block border-t-2 border-[#D6F24B] px-2.5 py-0.5 text-[10px] text-white/85">
           {tabName} <span className="text-white/40">●</span>
         </span>
       </div>
       <div
         ref={scrollerRef}
-        className="no-scrollbar flex-1 overflow-y-auto py-2 [mask-image:linear-gradient(to_bottom,black_88%,transparent_100%)]"
+        className="no-scrollbar flex-1 overflow-y-auto pb-2 pt-1 [mask-image:linear-gradient(to_bottom,black_88%,transparent_100%)]"
       >
+        {/* File header comments, like a real Python file. */}
+        <div className="code-comment select-none pb-1.5 text-[11px] leading-[1.5] text-[#6A9955]">
+          <div># {tabName}</div>
+          <div># lyrics: {track.title}</div>
+        </div>
         {rendered.map((item, i) => {
           const age = rendered.length - 1 - i;
           const dim = item.done ? Math.max(0.2, 0.4 - age * 0.08) : 1;
           return (
-            <div key={i} className="flex pb-1.5" style={reduced ? undefined : { opacity: dim }}>
-              <span className="w-11 shrink-0 select-none pr-4 text-right text-[12px] leading-[1.85] text-white/25">{i + 1}</span>
+            <div key={i} className="flex pb-1" style={reduced ? undefined : { opacity: dim }}>
+              <span className="code-gutter w-7 shrink-0 select-none pr-2.5 text-right text-[10px] leading-[1.9] text-white/25">{i + 1}</span>
               <button
                 type="button"
                 onClick={() => onSeek(Math.max(0, item.entry.seekTime + offset + 0.01))}
                 aria-label={item.entry.kind === 'comment' ? undefined : `Seek to line ${i + 1}`}
-                className="min-h-6 flex-1 cursor-pointer select-text whitespace-pre-wrap break-words text-left text-[1.25rem] font-medium leading-[1.6] transition-opacity active:opacity-75 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#F4631E]"
+                className="code-line min-h-5 flex-1 cursor-pointer select-text whitespace-pre-wrap break-words text-left text-[14px] font-medium leading-[1.55] transition-opacity active:opacity-75 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#D6F24B]"
               >
                 {item.visible.map((p, j) => (
                   <span key={j} className={CLS_CLASS[p.cls] ?? CLS_CLASS.w}>
@@ -144,13 +149,13 @@ export function CodeLyrics({ track, lines, progress, offset, reduced, onSeek }: 
         })}
         {caretIndex < 0 && (
           <div className="flex">
-            <span className="w-11 shrink-0 select-none pr-4 text-right text-[12px] leading-[1.85] text-white/25">1</span>
-            <span className="flex-1 text-[1.25rem] font-medium leading-[1.6]">{caret}</span>
+            <span className="code-gutter w-7 shrink-0 select-none pr-2.5 text-right text-[10px] leading-[1.9] text-white/25">1</span>
+            <span className="code-line flex-1 text-[14px] font-medium leading-[1.55]">{caret}</span>
           </div>
         )}
         <div ref={spacerRef} aria-hidden="true" style={{ height: '40vh' }} />
         {rendered.length === 0 && (
-          <p className="px-2 text-[1rem] text-white/40"># waiting for the drop…</p>
+          <p className="px-2 text-[13px] text-white/40"># waiting for the drop…</p>
         )}
       </div>
     </div>

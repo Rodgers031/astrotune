@@ -77,7 +77,7 @@ export function Waveform({
         {bars.map((height, index) =>
         <span
           key={index}
-          className={`flex-1 rounded-full ${index <= elapsed ? 'bg-[#F4631E]' : 'bg-[#4A4A4F]'}${!reduced && index > elapsed - 2 && index < elapsed + 3 ? ' wave-bar' : ''}`}
+          className={`flex-1 rounded-full ${index <= elapsed ? 'bg-[#D6F24B]' : 'bg-[#34343A]'}${!reduced && index > elapsed - 2 && index < elapsed + 3 ? ' wave-bar' : ''}`}
           style={{
             height: compact ? Math.max(3, height / 2) : height,
             animationDelay: `${index * 0.04}s`

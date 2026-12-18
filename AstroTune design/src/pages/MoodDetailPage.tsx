@@ -28,7 +28,7 @@ export function MoodDetailPage() {
         <p className="text-lg font-semibold">Mood not found</p>
         <button
           onClick={goBack}
-          className="min-h-11 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="min-h-11 rounded-full bg-[#D6F24B] px-6 text-[13px] font-semibold text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           Back to moods
         </button>
@@ -52,7 +52,7 @@ export function MoodDetailPage() {
         <div className="photo-scrim absolute inset-0 bg-black/30" />
         <button
           onClick={goBack}
-          className="glass-button-liquid absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="glass-button-liquid absolute left-5 top-5 flex h-11 w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
           aria-label="Go back"
         >
           <ArrowLeftIcon size={20} />
@@ -85,7 +85,7 @@ export function MoodDetailPage() {
           <button
             onClick={() => matching[0] && handlePlay(matching[0].id)}
             disabled={matching.length === 0}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#F4631E] text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#D6F24B] text-[13px] font-semibold text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
           >
             <PlayIcon size={18} fill="currentColor" />
             Play
@@ -98,7 +98,7 @@ export function MoodDetailPage() {
               handlePlay(matching[Math.floor(Math.random() * matching.length)].id);
             }}
             disabled={matching.length === 0}
-            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] disabled:opacity-40 ${shuffle ? 'text-[#F4631E]' : ''}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#1E1E21] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] disabled:opacity-40 ${shuffle ? 'text-[#D6F24B]' : ''}`}
             aria-pressed={shuffle}
             aria-label="Shuffle this mood"
           >

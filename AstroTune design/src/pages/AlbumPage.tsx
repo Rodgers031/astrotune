@@ -70,7 +70,7 @@ export function AlbumPage() {
         </p>
         <button
           onClick={goBack}
-          className="min-h-11 rounded-full bg-[#F4631E] px-6 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+          className="min-h-11 rounded-full bg-[#D6F24B] px-6 text-[13px] font-semibold text-[#0A0A0C] focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
           Back to library
         </button>
       </div>
@@ -78,7 +78,7 @@ export function AlbumPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0E0E10] text-white">
+    <div className="min-h-screen bg-[#0A0A0C] text-white">
       {dayMode ?
       <header className="px-5 pt-5 md:px-8">
         <div className="flex items-center justify-between">
@@ -171,7 +171,7 @@ export function AlbumPage() {
             <HeartIcon
               size={21}
               fill={allFavorited ? 'currentColor' : 'none'}
-              className={allFavorited ? 'text-[#F4631E]' : 'text-white/70'} />
+              className={allFavorited ? 'text-[#D6F24B]' : 'text-white/70'} />
 
           </button>
           <button
@@ -194,25 +194,25 @@ export function AlbumPage() {
         <section className="flex items-center justify-end gap-4 px-5 pt-6 md:px-8">
           <button
             onClick={toggleAlbumFavorite}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-[background-color,transform] duration-150 hover:bg-[#303034] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1E1E21] transition-[background-color,transform] duration-150 hover:bg-[#2A2A2E] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
             aria-label={allFavorited ? 'Remove album from favorites' : 'Add album to favorites'}>
 
             <HeartIcon
               size={21}
               fill={allFavorited ? 'currentColor' : 'none'}
-              className={allFavorited ? 'text-[#F4631E]' : 'text-white/70'} />
+              className={allFavorited ? 'text-[#D6F24B]' : 'text-white/70'} />
 
           </button>
           <button
             onClick={shuffleAlbum}
-            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#242428] transition-[background-color,transform] duration-150 hover:bg-[#303034] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E] ${shuffle ? 'text-[#F4631E]' : 'text-white/70'}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#1E1E21] transition-[background-color,transform] duration-150 hover:bg-[#2A2A2E] active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] ${shuffle ? 'text-[#D6F24B]' : 'text-white/70'}`}
             aria-label="Shuffle album">
 
             <ShuffleIcon size={21} />
           </button>
           <button
             onClick={() => first && handlePlay(first.id)}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4631E] shadow-lg shadow-[#F4631E]/25 transition-transform duration-150 active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[#D6F24B] text-[#0A0A0C] shadow-lg shadow-[#D6F24B]/25 transition-transform duration-150 active:scale-[.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label={`Play ${album.title}`}>
 
             <PlayIcon size={25} fill="currentColor" />
@@ -235,7 +235,7 @@ export function AlbumPage() {
                   <AudioLinesIcon
                     aria-label="Currently playing"
                     size={18}
-                    className="text-[#F4631E]" /> :
+                    className="text-[#D6F24B]" /> :
 
 
                   <span className="text-[13px] text-[#9A9AA0]">
@@ -250,7 +250,7 @@ export function AlbumPage() {
                   className="min-w-0 flex-1 text-left focus:outline-none">
 
                   <span className={`block truncate text-[14px] font-medium leading-tight ${
-                  isActive ? 'text-[#F4631E]' : 'text-white'}`
+                  isActive ? 'text-[#D6F24B]' : 'text-white'}`
                   }>
                     {track.title}
                   </span>
@@ -262,7 +262,7 @@ export function AlbumPage() {
                 <AudioLinesIcon
                   aria-label="Currently playing"
                   size={18}
-                  className="shrink-0 text-[#F4631E]" />
+                  className="shrink-0 text-[#D6F24B]" />
                 }
               </div>);
 

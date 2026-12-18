@@ -45,8 +45,8 @@ export function BrowsePage() {
   return (
     <div className="px-5 pt-6 md:px-8 md:pt-9">
       <header className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4631E]/10">
-          <CompassIcon size={18} className="text-[#F4631E]" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D6F24B]/10">
+          <CompassIcon size={18} className="text-[#D6F24B]" />
         </div>
         <h1 className="text-[28px] font-bold tracking-[-.03em]">Browse</h1>
       </header>
@@ -63,12 +63,12 @@ export function BrowsePage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search songs, artists..."
           aria-label="Search your library"
-          className="w-full rounded-2xl bg-[#1A1A1D] py-3.5 pl-11 pr-10 text-[15px] text-white placeholder-[#9A9AA0] outline-none transition-shadow focus:shadow-[0_0_0_2px_#F4631E] focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+          className="w-full rounded-2xl bg-[#17171A] py-3.5 pl-11 pr-10 text-[15px] text-white placeholder-[#9A9AA0] outline-none transition-shadow focus:shadow-[0_0_0_2px_#D6F24B] focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
         />
         {query && (
           <button
             onClick={handleClear}
-            className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full p-1 text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+            className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full p-1 text-[#9A9AA0] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
             aria-label="Clear search"
           >
             <XIcon size={18} />
@@ -86,14 +86,15 @@ export function BrowsePage() {
               {searchResults.map((track, index) => {
                 const isActive = currentTrack.id === track.id;
                 return (
-                  <div key={track.id} className="group flex min-h-[52px] items-center gap-3">
+                  <div key={track.id} className="group flex min-h-[52px] touch-manipulation select-none items-center gap-3">
                     <button
                       onClick={() => handlePlay(track.id)}
+                      onMouseDown={(e) => e.preventDefault()}
                       className="flex w-8 items-center justify-center focus:outline-none"
                       aria-label={`Play ${track.title}`}
                     >
                       <span
-                        className={`text-[13px] ${isActive ? 'font-semibold text-[#F4631E]' : 'text-[#9A9AA0]'}`}
+                        className={`text-[13px] ${isActive ? 'font-semibold text-[#D6F24B]' : 'text-[#9A9AA0]'}`}
                       >
                         {index + 1}
                       </span>
@@ -103,10 +104,11 @@ export function BrowsePage() {
 
                     <button
                       onClick={() => handlePlay(track.id)}
+                      onMouseDown={(e) => e.preventDefault()}
                       className="min-w-0 flex-1 text-left focus:outline-none"
                     >
                       <span
-                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#F4631E]' : 'text-white'}`}
+                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#D6F24B]' : 'text-white'}`}
                       >
                         {track.title}
                       </span>
@@ -117,7 +119,8 @@ export function BrowsePage() {
 
                     <button
                       onClick={() => handlePlay(track.id)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-[#9A9AA0] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-[#9A9AA0] transition-opacity focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] md:opacity-0 md:group-hover:opacity-100"
                       aria-label={`Play ${track.title}`}
                     >
                       <PlayIcon size={16} />
@@ -143,7 +146,7 @@ export function BrowsePage() {
                 key={track.id}
                 whileTap={reduced ? undefined : { scale: 0.95 }}
                 onClick={() => handlePlay(track.id)}
-                className="w-[90px] shrink-0 snap-start text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                className="w-[90px] shrink-0 snap-start text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                 aria-label={`Play ${track.title}`}
               >
                 <Artwork
@@ -172,14 +175,14 @@ export function BrowsePage() {
               {tracks.map((track, index) => {
                 const isActive = currentTrack.id === track.id;
                 return (
-                  <div key={track.id} className="group flex min-h-[52px] items-center gap-3">
+                  <div key={track.id} className="group flex min-h-[52px] touch-manipulation select-none items-center gap-3">
                     <button
                       onClick={() => handlePlay(track.id)}
                       className="flex w-8 items-center justify-center focus:outline-none"
                       aria-label={`Play ${track.title}`}
                     >
                       <span
-                        className={`text-[13px] ${isActive ? 'font-semibold text-[#F4631E]' : 'text-[#9A9AA0]'}`}
+                        className={`text-[13px] ${isActive ? 'font-semibold text-[#D6F24B]' : 'text-[#9A9AA0]'}`}
                       >
                         {index + 1}
                       </span>
@@ -190,7 +193,7 @@ export function BrowsePage() {
                       className="min-w-0 flex-1 text-left focus:outline-none"
                     >
                       <span
-                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#F4631E]' : 'text-white'}`}
+                        className={`block truncate text-[14px] font-medium leading-tight ${isActive ? 'text-[#D6F24B]' : 'text-white'}`}
                       >
                         {track.title}
                       </span>

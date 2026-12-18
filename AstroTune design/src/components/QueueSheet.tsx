@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
-import { Trash2Icon, XIcon } from 'lucide-react';
+import { Repeat1Icon, Repeat2Icon, Trash2Icon, XIcon } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { Artwork } from './Artwork';
 import { artistName } from '../utils/album';
@@ -12,7 +12,9 @@ export function QueueSheet() {
     queueOpen,
     setQueueOpen,
     removeFromQueue,
-    playTrack
+    playTrack,
+    repeat,
+    cycleRepeat
   } = usePlayer();
   const reduced = useReducedMotion();
   const dragControls = useDragControls();
@@ -97,21 +99,30 @@ export function QueueSheet() {
                 <span className="mx-auto mt-1 block h-1 w-10 rounded-full bg-white/20" />
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[#F4631E]">
+                <p className="text-[11px] font-semibold uppercase tracking-[.18em] text-[#D6F24B]">
                   Up next
                 </p>
                 <h2 id="queue-title" className="mt-1 text-xl font-bold">
                   Play queue
                 </h2>
               </div>
-              <motion.button
-              whileTap={reduced ? undefined : { scale: 0.93 }}
-              onClick={() => setQueueOpen(false)}
-              className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
-              aria-label="Close">
+              <div className="flex items-center gap-1">
+                <motion.button
+                whileTap={reduced ? undefined : { scale: 0.93 }}
+                onClick={cycleRepeat}
+                aria-label={`Repeat ${repeat}`}
+                className={`flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B] ${repeat !== 'off' ? 'text-[#D6F24B]' : 'text-[#9A9AA0]'}`}>
+                  {repeat === 'one' ? <Repeat1Icon size={20} /> : <Repeat2Icon size={20} />}
+                </motion.button>
+                <motion.button
+                whileTap={reduced ? undefined : { scale: 0.93 }}
+                onClick={() => setQueueOpen(false)}
+                className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
+                aria-label="Close">
 
-                <XIcon size={20} />
-              </motion.button>
+                  <XIcon size={20} />
+                </motion.button>
+              </div>
             </header>
             <div className="flex-1 overflow-y-auto px-3 pb-[calc(2rem+env(safe-area-inset-bottom))] [mask-image:linear-gradient(to_bottom,black_92%,transparent_100%)]">
               {tracks.length === 0 &&
@@ -127,7 +138,7 @@ export function QueueSheet() {
                   <motion.button
                 whileTap={reduced ? undefined : { scale: 0.98 }}
                 onClick={() => handlePlay(track.id)}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]">
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]">
 
                     <Artwork
                   src={track.art}
@@ -136,7 +147,7 @@ export function QueueSheet() {
 
                     <span className="min-w-0">
                       <span
-                    className={`block truncate text-sm font-semibold ${currentTrack.id === track.id ? 'text-[#F4631E]' : ''}`}>
+                    className={`block truncate text-sm font-semibold ${currentTrack.id === track.id ? 'text-[#D6F24B]' : ''}`}>
 
                         {track.title}
                       </span>
@@ -150,7 +161,7 @@ export function QueueSheet() {
                 <motion.button
                 whileTap={reduced ? undefined : { scale: 0.93 }}
                 onClick={() => removeFromQueue(track.id)}
-                className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4631E]"
+                className="flex h-11 w-11 items-center justify-center rounded-full glass-button-liquid text-[#9A9AA0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D6F24B]"
                 aria-label={`Remove ${track.title} from queue`}>
 
                     <Trash2Icon size={18} />

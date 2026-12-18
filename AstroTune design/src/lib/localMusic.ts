@@ -20,6 +20,8 @@ export type DeviceTrack = {
   uri: string;
   path: string;
   url: string;
+  /** Album art as a small JPEG data URL, when the file has embedded art. */
+  art?: string;
 };
 
 type LocalMusicPlugin = {
